@@ -20,6 +20,7 @@
   --rose-500: #f43f5e;
   --red-50: #fef2f2;
   --red-600: #dc2626;
+  --text-muted: var(--slate-500);
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, Consolas, monospace;
@@ -1292,7 +1293,7 @@ body.accesskey-mode .menu-accel {
 
 .arrow-dialog {
   width: 440px;
-  height: 340px;
+  height: auto;
   max-height: 90vh;
 }
 
@@ -1715,10 +1716,21 @@ body.accesskey-mode .menu-accel {
 
 .dialog-content {
   flex: 1;
+  min-height: 0;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+}
+
+.dialog-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
 }
 
 .tab-content {
@@ -1966,6 +1978,36 @@ body.accesskey-mode .menu-accel {
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
 }
 
+.btn:disabled,
+.btn-sm:disabled,
+.dm-action-btn:disabled,
+.form-select:disabled,
+.form-input-num:disabled,
+.form-input-text:disabled,
+.color-picker-box:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: var(--slate-100);
+  color: var(--slate-500);
+}
+
+.checkbox-label:has(input:disabled),
+.radio-label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible,
+.btn-sm:focus-visible,
+.tab-btn:focus-visible,
+.dialog-close-btn:focus-visible,
+.dm-action-btn:focus-visible,
+.color-picker-box:focus-visible,
+.custom-select-button:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 1px;
+}
+
 .form-select.no-label-select {
   width: 140px;
   font-weight: 600;
@@ -2128,11 +2170,20 @@ body.accesskey-mode .menu-accel {
 
 .dialog-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   padding: 8px 14px;
   background-color: var(--slate-50);
   border-top: 1px solid var(--slate-200);
+  flex-shrink: 0;
+}
+
+.dialog-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
 }
 
 .confirm-dialog {
@@ -2320,6 +2371,7 @@ body.shape-drawing * {
 
 .color-picker-body {
   display: flex;
+  flex-direction: row;
   gap: 14px;
   padding: 12px 14px;
 }
@@ -3414,6 +3466,7 @@ body.shape-drawing * {
 
   /* ── Compact scrollable dialog body ── */
   .dialog-content,
+  .dialog-body,
   .data-manager-body,
   .title-dialog-body,
   .rect-dialog-body,
@@ -3481,6 +3534,11 @@ body.shape-drawing * {
     padding: 6px 10px;
     padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .dialog-footer-left {
+    display: contents;
   }
 
   .dialog-footer .btn {

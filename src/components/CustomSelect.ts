@@ -265,7 +265,10 @@ export function initCustomSelects(scope: ParentNode = document): void {
         }
       })
       document.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key === 'Escape') closeCustomSelect()
+        if (e.key === 'Escape' && openPopup) {
+          e.preventDefault()
+          closeCustomSelect()
+        }
       })
       document.addEventListener('scroll', (e: Event) => {
         if (!openPopup) return

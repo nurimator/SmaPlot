@@ -4,6 +4,7 @@ import { getAppSettings, saveAppSettings } from '../utils/appSettings.ts'
 import { getCurrentProjectFileName } from '../utils/projectState.ts'
 import { exportPlotRegion, getPlotExportBounds } from './MarqueeExport.ts'
 import { getPlotSmpDoc, getSelectedPlotSvg } from './plot/index.ts'
+import { showNotice } from './Notice.ts'
 
 // export dialog
 export function initExportDialog(overlayEl: HTMLElement, graphAreaEl: HTMLElement): void {
@@ -29,12 +30,12 @@ export function initExportDialog(overlayEl: HTMLElement, graphAreaEl: HTMLElemen
     const targetSvg = scope === 'selected' ? getSelectedPlotSvg() : null
     const bounds = getPlotExportBounds(graphAreaEl, targetSvg, marginPx)
     if (!bounds) {
-      alert('No plot available in workspace to export.')
+      showNotice('Export failed', 'No plot available in workspace to export.')
       return
     }
     const ok = await exportPlotRegion(graphAreaEl, bounds, format, scale, fileName, targetSvg)
     if (!ok) {
-      alert('Export failed.')
+      showNotice('Export failed', 'Could not export the selected plot region.')
       return
     }
     hide()

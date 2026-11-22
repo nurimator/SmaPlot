@@ -921,7 +921,28 @@ document.addEventListener('click', (e: MouseEvent) => {
 })
 
 document.addEventListener('keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Escape') closeAlignPopover()
+  if (e.key !== 'Escape') return
+  closeAlignPopover()
+  if (e.defaultPrevented) return
+  const overlays = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay')).filter(
+    (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
+  )
+  const topOverlay = overlays[overlays.length - 1]
+  if (!topOverlay) return
+  const symbolPanel = topOverlay.querySelector<HTMLElement>('#titleSymbolPanel')
+  if (symbolPanel && symbolPanel.style.display !== 'none') {
+    const symClose = symbolPanel.querySelector<HTMLButtonElement>('.dialog-close-btn')
+    if (symClose) {
+      e.preventDefault()
+      symClose.click()
+      return
+    }
+  }
+  const closeBtn = topOverlay.querySelector<HTMLButtonElement>('.dialog-close-btn')
+  if (closeBtn) {
+    e.preventDefault()
+    closeBtn.click()
+  }
 })
 
 async function handleToolbarAction(action: string, title: string): Promise<void> {
