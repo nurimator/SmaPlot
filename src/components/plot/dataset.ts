@@ -21,6 +21,10 @@ export interface DatasetProcessContext {
 
 const processedCache = new WeakMap<Dataset, { key: string; x: number[]; y: number[] }>()
 
+export function invalidateDatasetCache(ds: Dataset): void {
+  processedCache.delete(ds)
+}
+
 export function getRawDatasetCoords(ds: Dataset): { x: number[]; y: number[]; keptRows: string[][] } {
   const opts = ds.options || {}
   let sourceX = ds.x

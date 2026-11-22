@@ -7,6 +7,7 @@ import {
   resolveAnalyzeSvg,
   runAnalyzeClear,
   runFft,
+  runIfft,
   runFunctionDraw,
   runGaussLorentz,
   runLsFit,
@@ -238,6 +239,9 @@ function applyCurrentTab(overlay: HTMLElement): void {
     } else if (kind === 'fft') {
       const res = runFft(currentSvg, srcName)
       setStatus(overlay, res ? `FFT → ${res.name}` : 'FFT failed.')
+    } else if (kind === 'ifft') {
+      const res = runIfft(currentSvg, srcName)
+      setStatus(overlay, res ? `IFFT → ${res.name}` : 'IFFT failed.')
     } else if (kind === 'max' || kind === 'min') {
       const text = runMaxMin(currentSvg, srcName, kind)
       setStatus(overlay, text || 'Not found.')

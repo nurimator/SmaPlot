@@ -19,7 +19,7 @@ const verbose = args.includes('--verbose')
 const skipArg = args.find((a) => a.startsWith('--skip='))
 const skip = skipArg ? new RegExp(skipArg.slice('--skip='.length), 'i') : null
 const roots = args.filter((a) => !a.startsWith('--'))
-if (roots.length === 0) roots.push('dummy-data')
+if (roots.length === 0) roots.push('scratch/parity-smp', 'scratch/parity-smp-en')
 
 const decoder = new TextDecoder('windows-1252')
 

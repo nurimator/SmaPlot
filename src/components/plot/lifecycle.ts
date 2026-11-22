@@ -1,4 +1,5 @@
 import type { Dataset } from '../../types.ts'
+import { getAppSettings } from '../../utils/appSettings.ts'
 import { getCanvasZoom } from '../../utils/canvasZoom.ts'
 import { addRecentFile } from '../../utils/recentFiles.ts'
 import { setCurrentProjectFileName } from '../../utils/projectState.ts'
@@ -14,10 +15,11 @@ import {
   setSelectedAnnotationIndex,
   setSelectedLegendIndex,
   setSelectedPlotSvg,
+  syncPlotDisplayMode,
   getSelectedAnnotationIndex,
   getSelectedLegendIndex,
 } from './selection.ts'
-import { isReadValueMode, isTrimmingMode } from './modes.ts'
+import { isMaskingMode, isReadValueMode, isTrimmingMode } from './modes.ts'
 import { makeDefaultPlotDoc, getSvgRectForSmpDoc, setPlotSmpDoc, setPlotSmpMeta } from './smpDoc.ts'
 import { createSVGElement, hitsRectBorder, PLOT_MARGIN } from './svg.ts'
 import { datasetIdentifier } from './dataset.ts'
@@ -33,15 +35,49 @@ import {
   svgSmpDocMap,
 } from './state.ts'
 
-export function addDatasetToPlot(svg: SVGSVGElement, dataset: Dataset): void {
+const AUTO_RENEW_PALETTE = [
+  '#000000',
+  '#ff0000',
+  '#0000ff',
+  '#008000',
+  '#ff00ff',
+  '#008080',
+  '#800080',
+  '#808000',
+]
+
+export function getNextAutoRenewColor(svg: SVGSVGElement): string | null {
+  if (!getAppSettings().autoRenewColors) return null
   const currentDatasets = svgDataMap.get(svg) || []
-  currentDatasets.push(dataset)
+  return AUTO_RENEW_PALETTE[currentDatasets.length % AUTO_RENEW_PALETTE.length]
+}
+
+export function addDatasetToPlot(svg: SVGSVGElement, dataset: Dataset): Dataset {
+  const currentDatasets = svgDataMap.get(svg) || []
+  const isImportedSmpSeries =
+    dataset.smpSeriesStyleLine !== undefined ||
+    dataset.smpSourceVersion !== undefined ||
+    dataset.seriesIndex !== undefined
+  let targetDataset = dataset
+  if (getAppSettings().autoRenewColors && !isImportedSmpSeries && !dataset.derivedKind) {
+    const nextColor = AUTO_RENEW_PALETTE[currentDatasets.length % AUTO_RENEW_PALETTE.length]
+    targetDataset = {
+      ...dataset,
+      color: nextColor,
+      options: {
+        ...(dataset.options || {}),
+        lineColor: nextColor,
+        dotColor: nextColor,
+      },
+    }
+  }
+  currentDatasets.push(targetDataset)
   svgDataMap.set(svg, currentDatasets)
 
-  if (!allDatasets.some((d) => datasetIdentifier(d) === datasetIdentifier(dataset))) {
-    allDatasets.push(dataset)
+  if (!allDatasets.some((d) => datasetIdentifier(d) === datasetIdentifier(targetDataset))) {
+    allDatasets.push(targetDataset)
   }
-  globalDataManager.addDataset(dataset)
+  globalDataManager.addDataset(targetDataset)
 
   const w = parseFloat(svg.style.width) || svg.getBoundingClientRect().width
   const h = parseFloat(svg.style.height) || svg.getBoundingClientRect().height
@@ -59,6 +95,7 @@ export function addDatasetToPlot(svg: SVGSVGElement, dataset: Dataset): void {
     }
     autoScaleSvgs.delete(svg)
   }
+  return targetDataset
 }
 
 export function removeDatasetFromPlot(svg: SVGSVGElement, identifier: string): void {
@@ -190,7 +227,7 @@ export function wirePlotInteractions(svg: SVGSVGElement): void {
   })
 
   svg.addEventListener('mousedown', (e: MouseEvent) => {
-    if (isTrimmingMode() || isReadValueMode() || isPropertyTabMode()) return
+    if (isTrimmingMode() || isMaskingMode() || isReadValueMode() || isPropertyTabMode()) return
     setLastSelectedPlotSvg(svg)
     const target = e.target as SVGElement
     const dir = target.getAttribute('data-dir')
@@ -258,6 +295,7 @@ export async function createPlot(
   autoScaleSvgs.add(svg)
   wirePlotInteractions(svg)
   drawPlot(svg, initialDatasets, width, height)
+  syncPlotDisplayMode()
 
   return svg
 }

@@ -1,14 +1,19 @@
 import type { Dataset, PlotVisualOptions } from '../types.ts'
 import { makeDraggable } from '../utils/draggable.ts'
+import { parseDatasetContent } from '../utils/dataset.ts'
 import {
+  addDatasetToPlot,
   datasetMatchesIdentifier,
   exportPlotToSmpDoc,
+  getNextAutoRenewColor,
   getPlotDatasets,
   getSelectedPlotSvg,
+  invalidateDatasetCache,
   setPropertyDialogTarget,
+  setSelectedPlotSvg,
   updatePlotVisual,
 } from './plot/index.ts'
-import { globalDataManager } from './DataManager.ts'
+import { globalDataManager, showDataManagerDialog } from './DataManager.ts'
 import { downloadFile, hexToBgr, serializeSmpDoc } from '../utils/smpExporter.ts'
 import { bgrToHex } from '../utils/smpParser.ts'
 import {
@@ -27,6 +32,262 @@ import { createSeriesIconFromOpts } from './plot/symbols.ts'
 
 let currentActiveDataset: Dataset | undefined
 let currentTargetSvg: SVGSVGElement | null = null
+let isCreateMode = false
+let tableGrid: string[][] = []
+let tableColCount = 2
+let tableShowAll = false
+const TABLE_RENDER_LIMIT = 200
+
+function parseDelimitedPaste(text: string): string[][] {
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop()
+  if (lines.length === 0) return []
+  const hasTab = lines.some((l) => l.includes('\t'))
+  const hasComma = !hasTab && lines.some((l) => l.includes(','))
+  return lines.map((line) => {
+    if (hasTab) return line.split('\t').map((c) => c.trim())
+    if (hasComma) return line.split(',').map((c) => c.trim())
+    const trimmed = line.trim()
+    return trimmed ? trimmed.split(/\s+/) : ['']
+  })
+}
+
+function normalizePropGrid(minRows: number, minCols: number): void {
+  const rows = Math.max(minRows, tableGrid.length)
+  let cols = Math.max(minCols, tableColCount)
+  for (const r of tableGrid) {
+    if (r.length > cols) cols = r.length
+  }
+  tableColCount = cols
+  while (tableGrid.length < rows) tableGrid.push(Array(cols).fill(''))
+  for (let i = 0; i < tableGrid.length; i++) {
+    while (tableGrid[i].length < cols) tableGrid[i].push('')
+  }
+}
+
+function buildGridContent(): { text: string; lines: string[] } {
+  const lines: string[] = []
+  for (const row of tableGrid) {
+    let last = row.length - 1
+    while (last >= 0 && row[last].trim() === '') last--
+    if (last < 0) continue
+    lines.push(row.slice(0, last + 1).map((c) => c.trim()).join('\t'))
+  }
+  return { text: lines.join('\r\n'), lines }
+}
+
+function updateColumnSelects(overlayEl: HTMLElement, maxCols: number): void {
+  const xColSelect = overlayEl.querySelector<HTMLSelectElement>('#propXColumn')
+  const yColSelect = overlayEl.querySelector<HTMLSelectElement>('#propYColumn')
+  if (!xColSelect || !yColSelect) return
+  const prevX = parseInt(xColSelect.value, 10)
+  const prevY = parseInt(yColSelect.value, 10)
+  xColSelect.innerHTML = '<option value="0">Numbering</option>'
+  yColSelect.innerHTML = '<option value="0">Numbering</option>'
+  for (let i = 1; i <= maxCols; i++) {
+    const optX = document.createElement('option')
+    optX.value = String(i)
+    optX.textContent = `Col ${i}`
+    xColSelect.appendChild(optX)
+    const optY = document.createElement('option')
+    optY.value = String(i)
+    optY.textContent = `Col ${i}`
+    yColSelect.appendChild(optY)
+  }
+  xColSelect.value = Number.isFinite(prevX) && prevX >= 0 && prevX <= maxCols ? String(prevX) : '1'
+  yColSelect.value = Number.isFinite(prevY) && prevY >= 0 && prevY <= maxCols ? String(prevY) : (maxCols >= 2 ? '2' : '1')
+}
+
+let tableSyncTimer: number | null = null
+
+function syncTableToActiveDataset(): void {
+  if (tableSyncTimer !== null) {
+    window.clearTimeout(tableSyncTimer)
+    tableSyncTimer = null
+  }
+  if (!currentActiveDataset || isCreateMode) return
+  const { text, lines } = buildGridContent()
+  if (lines.length === 0) return
+  const parsed = parseDatasetContent(text, currentActiveDataset.fileName || `${currentActiveDataset.name || 'Data'}.txt`)
+  if (parsed.x.length === 0) return
+  currentActiveDataset.rawContent = text
+  currentActiveDataset.rawLines = parsed.rawLines
+  currentActiveDataset.x = parsed.x
+  currentActiveDataset.y = parsed.y
+  currentActiveDataset.smpDataRawText = lines
+  currentActiveDataset.dataFingerprint = undefined
+  invalidateDatasetCache(currentActiveDataset)
+  const svg = currentTargetSvg || getSelectedPlotSvg()
+  if (svg) updatePlotVisual(svg)
+}
+
+function scheduleTableSync(): void {
+  if (tableSyncTimer !== null) window.clearTimeout(tableSyncTimer)
+  tableSyncTimer = window.setTimeout(() => {
+    tableSyncTimer = null
+    syncTableToActiveDataset()
+  }, 120)
+}
+
+function syncFilePathToActiveDataset(overlayEl: HTMLElement): void {
+  if (!currentActiveDataset || isCreateMode) return
+  const pathInput = overlayEl.querySelector<HTMLInputElement>('#propFilePathInput')
+  const rawVal = pathInput?.value.trim() || ''
+  if (!rawVal) return
+  const baseName = rawVal.split(/[\\/]/).pop() || rawVal
+  currentActiveDataset.filePath = rawVal
+  currentActiveDataset.fileName = baseName
+  currentActiveDataset.name = baseName.replace(/\.[^.]+$/, '') || baseName
+  const fileBanner2 = overlayEl.querySelector('#propPlotFilePathText')
+  if (fileBanner2) fileBanner2.textContent = rawVal
+  const svg = currentTargetSvg || getSelectedPlotSvg()
+  if (svg) updatePlotVisual(svg)
+}
+
+function focusPropCell(overlayEl: HTMLElement, r: number, c: number): void {
+  const input = overlayEl.querySelector<HTMLInputElement>(`input.prop-dt-cell[data-r="${r}"][data-c="${c}"]`)
+  if (input) {
+    input.focus()
+    input.select()
+  }
+}
+
+function applyPropTablePaste(overlayEl: HTMLElement, text: string, startR: number, startC: number): void {
+  const parsed = parseDelimitedPaste(text)
+  if (parsed.length === 0) return
+  const maxPasteCols = parsed.reduce((m, r) => Math.max(m, r.length), 1)
+  normalizePropGrid(startR + parsed.length, startC + maxPasteCols)
+  for (let r = 0; r < parsed.length; r++) {
+    for (let c = 0; c < parsed[r].length; c++) {
+      tableGrid[startR + r][startC + c] = parsed[r][c]
+    }
+  }
+  updateColumnSelects(overlayEl, tableColCount)
+  renderPropTable(overlayEl)
+  syncTableToActiveDataset()
+}
+
+function renderPropTable(overlayEl: HTMLElement): void {
+  const thead = overlayEl.querySelector<HTMLElement>('#propTableHead')
+  const tbody = overlayEl.querySelector<HTMLElement>('#propTableBody')
+  const moreEl = overlayEl.querySelector<HTMLElement>('#propTableMore')
+  if (!thead || !tbody) return
+
+  const xCol = parseInt(overlayEl.querySelector<HTMLSelectElement>('#propXColumn')?.value || '1', 10)
+  const yCol = parseInt(overlayEl.querySelector<HTMLSelectElement>('#propYColumn')?.value || '2', 10)
+
+  thead.innerHTML = ''
+  const htr = document.createElement('tr')
+  const corner = document.createElement('th')
+  corner.className = 'prop-row-num'
+  corner.textContent = '#'
+  htr.appendChild(corner)
+  for (let c = 0; c < tableColCount; c++) {
+    const th = document.createElement('th')
+    th.textContent = `Col ${c + 1}`
+    if (xCol === c + 1) {
+      const b = document.createElement('span')
+      b.className = 'prop-col-badge prop-col-badge-x'
+      b.textContent = 'X'
+      th.appendChild(b)
+    }
+    if (yCol === c + 1) {
+      const b = document.createElement('span')
+      b.className = 'prop-col-badge prop-col-badge-y'
+      b.textContent = 'Y'
+      th.appendChild(b)
+    }
+    htr.appendChild(th)
+  }
+  const addColTh = document.createElement('th')
+  addColTh.className = 'prop-add-col-th'
+  addColTh.title = 'Add column'
+  addColTh.textContent = '+'
+  addColTh.addEventListener('click', () => {
+    tableColCount += 1
+    for (const r of tableGrid) r.push('')
+    updateColumnSelects(overlayEl, tableColCount)
+    renderPropTable(overlayEl)
+  })
+  htr.appendChild(addColTh)
+  thead.appendChild(htr)
+
+  const renderCount = tableShowAll ? tableGrid.length : Math.min(tableGrid.length, TABLE_RENDER_LIMIT)
+  const frag = document.createDocumentFragment()
+  for (let r = 0; r < renderCount; r++) {
+    const tr = document.createElement('tr')
+    const numTd = document.createElement('td')
+    numTd.className = 'prop-row-num'
+    numTd.textContent = String(r + 1)
+    tr.appendChild(numTd)
+
+    for (let c = 0; c < tableColCount; c++) {
+      const td = document.createElement('td')
+      const input = document.createElement('input')
+      input.type = 'text'
+      input.className = 'prop-dt-cell'
+      input.value = tableGrid[r][c] ?? ''
+      input.dataset.r = String(r)
+      input.dataset.c = String(c)
+
+      input.addEventListener('input', () => {
+        tableGrid[r][c] = input.value
+        if (r === tableGrid.length - 1 && input.value.trim() !== '') {
+          tableGrid.push(Array(tableColCount).fill(''))
+        }
+        scheduleTableSync()
+      })
+      input.addEventListener('paste', (e: ClipboardEvent) => {
+        const txt = e.clipboardData?.getData('text/plain') || ''
+        if (txt.includes('\n') || txt.includes('\t') || txt.includes(',')) {
+          e.preventDefault()
+          applyPropTablePaste(overlayEl, txt, r, c)
+          focusPropCell(overlayEl, r, c)
+        }
+      })
+      input.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          if (r + 1 >= tableGrid.length) {
+            tableGrid.push(Array(tableColCount).fill(''))
+          }
+          if (!overlayEl.querySelector(`input.prop-dt-cell[data-r="${r + 1}"][data-c="${c}"]`)) {
+            if (!tableShowAll && r + 1 >= TABLE_RENDER_LIMIT) tableShowAll = true
+            renderPropTable(overlayEl)
+          }
+          focusPropCell(overlayEl, r + 1, c)
+        } else if (e.key === 'ArrowUp' && r > 0) {
+          e.preventDefault()
+          focusPropCell(overlayEl, r - 1, c)
+        }
+      })
+      td.appendChild(input)
+      tr.appendChild(td)
+    }
+    const padTd = document.createElement('td')
+    tr.appendChild(padTd)
+    frag.appendChild(tr)
+  }
+  tbody.innerHTML = ''
+  tbody.appendChild(frag)
+
+  if (moreEl) {
+    if (!tableShowAll && tableGrid.length > TABLE_RENDER_LIMIT) {
+      moreEl.style.display = 'block'
+      moreEl.innerHTML = `Showing ${TABLE_RENDER_LIMIT} of ${tableGrid.length} rows`
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.textContent = 'Load all'
+      btn.addEventListener('click', () => {
+        tableShowAll = true
+        renderPropTable(overlayEl)
+      })
+      moreEl.appendChild(btn)
+    } else {
+      moreEl.style.display = 'none'
+    }
+  }
+}
 
 export function initPropertyDialog(overlayEl: HTMLElement): void {
   const dialogEl = overlayEl.querySelector<HTMLElement>('#propertyDialog')
@@ -42,7 +303,6 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   const tabs = overlayEl.querySelectorAll<HTMLButtonElement>('.tab-btn')
 
   const fileShow = overlayEl.querySelector<HTMLInputElement>('#propFileShow')
-  const fileLineStyle = overlayEl.querySelector<HTMLSelectElement>('#propFileLineStyle')
   const plotType = overlayEl.querySelector<HTMLSelectElement>('#propPlotType')
   const lineType = overlayEl.querySelector<HTMLSelectElement>('#propLineType')
   const dotColor = overlayEl.querySelector<HTMLInputElement>('#propDotColor')
@@ -72,14 +332,12 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   }
 
   const applyVisualOptions = (recordUndo = false) => {
-    if (recordUndo) pushUndoState()
     const parsedOrigin = parseFloat(barOriginInput?.value || '0')
     const parsedXCol = parseInt(xColSelect?.value ?? '1', 10)
     const parsedYCol = parseInt(yColSelect?.value ?? '2', 10)
     const opts: PlotVisualOptions = {
       ...(currentActiveDataset?.options || {}),
       show: fileShow?.checked,
-      lineStyle: fileLineStyle?.value,
       plotType: plotType?.value,
       lineType: lineType?.value,
       dotColor: dotColor?.value,
@@ -111,6 +369,7 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
     if (svg) {
       updatePlotVisual(svg)
     }
+    if (recordUndo) pushUndoState()
   }
 
   const hide = () => hidePropertyDialog(overlayEl)
@@ -118,8 +377,36 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   closeBtn?.addEventListener('click', hide)
   cancelBtn?.addEventListener('click', hide)
   applyBtn?.addEventListener('click', () => {
+    if (isCreateMode) {
+      const svg = currentTargetSvg || getSelectedPlotSvg()
+      const { text, lines } = buildGridContent()
+      if (!svg || lines.length === 0) {
+        alert('Please enter or paste at least one row of numeric data.')
+        return
+      }
+      const pathInput = overlayEl.querySelector<HTMLInputElement>('#propFilePathInput')
+      const rawName = (pathInput?.value.trim() || 'NewData').replace(/\.txt$/i, '')
+      const parsed = parseDatasetContent(text, `${rawName}.txt`)
+      if (parsed.x.length === 0) {
+        alert('No valid numeric data found in the table.')
+        return
+      }
+      parsed.smpDataRawText = lines
+      isCreateMode = false
+      currentActiveDataset = addDatasetToPlot(svg, parsed)
+      setSelectedPlotSvg(svg)
+      applyVisualOptions(true)
+      hide()
+      return
+    }
+    syncFilePathToActiveDataset(overlayEl)
+    syncTableToActiveDataset()
     applyVisualOptions(true)
     hide()
+  })
+
+  overlayEl.querySelector<HTMLInputElement>('#propFilePathInput')?.addEventListener('change', () => {
+    syncFilePathToActiveDataset(overlayEl)
   })
 
   const propSaveBtn1 = overlayEl.querySelector('#propSaveBtn1')
@@ -142,6 +429,36 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   propSaveBtn2?.addEventListener('click', handleSave)
   propSaveBtn3?.addEventListener('click', handleSave)
 
+  const handleBrowse = () => {
+    const dmOverlay = document.querySelector<HTMLElement>('#dataManagerOverlay')
+    if (!dmOverlay || !currentActiveDataset) return
+    showDataManagerDialog(dmOverlay, (selectedId) => {
+      const svg = currentTargetSvg || getSelectedPlotSvg()
+      const pool = svg ? getPlotDatasets(svg) : globalDataManager.getDatasets()
+      const src = pool.find((d) => datasetMatchesIdentifier(d, selectedId)) || globalDataManager.getDatasets().find((d) => datasetMatchesIdentifier(d, selectedId))
+      if (!src || !currentActiveDataset || src === currentActiveDataset) return
+      const sOpts = src.options || {}
+      currentActiveDataset.options = {
+        ...(currentActiveDataset.options || {}),
+        plotType: sOpts.plotType,
+        lineType: sOpts.lineType,
+        dotColor: sOpts.dotColor,
+        paintColor: sOpts.paintColor,
+        lineColor: sOpts.lineColor || src.color,
+        size: sOpts.size,
+        width: sOpts.width,
+        pitch: sOpts.pitch,
+        brush: sOpts.brush,
+      }
+      if (sOpts.lineColor || src.color) currentActiveDataset.color = sOpts.lineColor || src.color
+      showPropertyDialog(overlayEl, currentActiveDataset, svg || undefined)
+      if (svg) updatePlotVisual(svg)
+      pushUndoState()
+    })
+  }
+  overlayEl.querySelector('#propBrowseBtn1')?.addEventListener('click', handleBrowse)
+  overlayEl.querySelector('#propBrowseBtn2')?.addEventListener('click', handleBrowse)
+
   const curveInputs = [
     '#propCurveFrom',
     '#propCurveTo',
@@ -161,7 +478,6 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   })
 
   fileShow?.addEventListener('change', () => applyVisualOptions())
-  fileLineStyle?.addEventListener('change', () => applyVisualOptions())
   plotType?.addEventListener('change', () => applyVisualOptions())
   lineType?.addEventListener('change', () => applyVisualOptions())
 
@@ -180,8 +496,14 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   yTransCheck?.addEventListener('change', () => applyVisualOptions())
   yTransExpr?.addEventListener('input', () => applyVisualOptions())
 
-  xColSelect?.addEventListener('change', () => applyVisualOptions())
-  yColSelect?.addEventListener('change', () => applyVisualOptions())
+  xColSelect?.addEventListener('change', () => {
+    renderPropTable(overlayEl)
+    applyVisualOptions()
+  })
+  yColSelect?.addEventListener('change', () => {
+    renderPropTable(overlayEl)
+    applyVisualOptions()
+  })
   axisXSelect?.addEventListener('change', () => applyVisualOptions())
   axisYSelect?.addEventListener('change', () => applyVisualOptions())
   barOriginInput?.addEventListener('input', () => applyVisualOptions())
@@ -337,94 +659,120 @@ function renderSamplePreview(overlayEl: HTMLElement): void {
 }
 
 function renderDatasetPreview(overlayEl: HTMLElement, dataset?: Dataset): void {
-  const previewRows = overlayEl.querySelector('#propPreviewRows')
-  const xColSelect = overlayEl.querySelector<HTMLSelectElement>('#propXColumn')
-  const yColSelect = overlayEl.querySelector<HTMLSelectElement>('#propYColumn')
   const lineColorInput = overlayEl.querySelector<HTMLInputElement>('#propLineColor')
-
-  const fileBanner1 = overlayEl.querySelector('#propFilePathText')
+  const filePathInput = overlayEl.querySelector<HTMLInputElement>('#propFilePathInput')
   const fileBanner2 = overlayEl.querySelector('#propPlotFilePathText')
 
-  if (!previewRows) return
+  tableShowAll = false
 
   if (!dataset) {
-    if (fileBanner1) fileBanner1.textContent = 'No file loaded'
-    if (fileBanner2) fileBanner2.textContent = 'No file loaded'
-    previewRows.innerHTML = '<div style="padding: 12px; color: #94a3b8; text-align: center;">No dataset loaded</div>'
-
-    if (xColSelect && yColSelect) {
-      xColSelect.innerHTML = '<option value="1">Col 1</option>'
-      yColSelect.innerHTML = '<option value="2">Col 2</option>'
-    }
+    if (filePathInput) filePathInput.value = 'NewData.txt'
+    if (fileBanner2) fileBanner2.textContent = 'NewData.txt'
+    tableGrid = []
+    tableColCount = 2
+    normalizePropGrid(10, 2)
+    updateColumnSelects(overlayEl, tableColCount)
+    renderPropTable(overlayEl)
     return
   }
 
   const displayName = dataset.filePath || dataset.fileName || `${dataset.name}.txt`
-  if (fileBanner1) fileBanner1.textContent = displayName
+  if (filePathInput) filePathInput.value = displayName
   if (fileBanner2) fileBanner2.textContent = displayName
 
   if (lineColorInput && dataset.color) {
     lineColorInput.value = dataset.color
   }
 
-  let maxCols = 2
-  const rowsFragment = document.createDocumentFragment()
-
   if (dataset.rawLines && dataset.rawLines.length > 0) {
-    dataset.rawLines.forEach((parts) => {
-      if (parts.length > maxCols) maxCols = parts.length
-      const rowDiv = document.createElement('div')
-      rowDiv.className = 'preview-row'
-      parts.forEach((part) => {
-        const colSpan = document.createElement('span')
-        colSpan.textContent = part
-        rowDiv.appendChild(colSpan)
-      })
-      rowsFragment.appendChild(rowDiv)
-    })
+    tableGrid = dataset.rawLines.map((parts) => [...parts])
   } else if (dataset.x && dataset.y) {
-    maxCols = 2
     const len = Math.min(dataset.x.length, dataset.y.length)
+    tableGrid = []
     for (let i = 0; i < len; i++) {
-      const rowDiv = document.createElement('div')
-      rowDiv.className = 'preview-row'
-      const span1 = document.createElement('span')
-      span1.textContent = String(dataset.x[i])
-      const span2 = document.createElement('span')
-      span2.textContent = String(dataset.y[i])
-      rowDiv.appendChild(span1)
-      rowDiv.appendChild(span2)
-      rowsFragment.appendChild(rowDiv)
+      tableGrid.push([String(dataset.x[i]), String(dataset.y[i])])
     }
+  } else {
+    tableGrid = []
   }
 
-  previewRows.innerHTML = ''
-  previewRows.appendChild(rowsFragment)
+  tableColCount = 2
+  normalizePropGrid(Math.max(8, tableGrid.length), 2)
+  updateColumnSelects(overlayEl, tableColCount)
+  renderPropTable(overlayEl)
+}
 
-  if (xColSelect && yColSelect) {
-    const currentX = xColSelect.value
-    const currentY = yColSelect.value
+export function showPropertyDialogForNewData(
+  overlayEl: HTMLElement,
+  targetSvg: SVGSVGElement,
+  initialText?: string
+): void {
+  isCreateMode = true
+  currentTargetSvg = targetSvg
+  currentActiveDataset = undefined
+  tableShowAll = false
 
-    xColSelect.innerHTML = '<option value="0">Numbering</option>'
-    yColSelect.innerHTML = '<option value="0">Numbering</option>'
+  const tabs = overlayEl.querySelectorAll<HTMLButtonElement>('.tab-btn')
+  tabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === 'file'))
+  overlayEl.querySelectorAll('.tab-content').forEach((c) => c.classList.toggle('active', c.id === 'tab-file'))
 
-    for (let i = 1; i <= maxCols; i++) {
-      const optX = document.createElement('option')
-      optX.value = String(i)
-      optX.textContent = `Col ${i}`
-      xColSelect.appendChild(optX)
+  const filePathInput = overlayEl.querySelector<HTMLInputElement>('#propFilePathInput')
+  const fileBanner2 = overlayEl.querySelector('#propPlotFilePathText')
+  if (filePathInput) filePathInput.value = 'NewData.txt'
+  if (fileBanner2) fileBanner2.textContent = 'NewData.txt'
 
-      const optY = document.createElement('option')
-      optY.value = String(i)
-      optY.textContent = `Col ${i}`
-      yColSelect.appendChild(optY)
-    }
+  tableGrid = initialText ? parseDelimitedPaste(initialText) : []
+  tableColCount = 2
+  normalizePropGrid(Math.max(10, tableGrid.length + 2), 2)
+  updateColumnSelects(overlayEl, tableColCount)
+  renderPropTable(overlayEl)
 
-    const parsedX = parseInt(currentX, 10)
-    const parsedY = parseInt(currentY, 10)
-    xColSelect.value = Number.isFinite(parsedX) && parsedX >= 0 && parsedX <= maxCols ? String(parsedX) : '1'
-    yColSelect.value = Number.isFinite(parsedY) && parsedY >= 0 && parsedY <= maxCols ? String(parsedY) : (maxCols >= 2 ? '2' : '1')
+  const defaultColor = getNextAutoRenewColor(targetSvg) || '#0000ff'
+  const fileShow = overlayEl.querySelector<HTMLInputElement>('#propFileShow')
+  const plotType = overlayEl.querySelector<HTMLSelectElement>('#propPlotType')
+  const lineType = overlayEl.querySelector<HTMLSelectElement>('#propLineType')
+  const dotColor = overlayEl.querySelector<HTMLInputElement>('#propDotColor')
+  const paintColor = overlayEl.querySelector<HTMLInputElement>('#propPaintColor')
+  const lineColor = overlayEl.querySelector<HTMLInputElement>('#propLineColor')
+  const sizeInput = overlayEl.querySelector<HTMLInputElement>('#propSizeInput')
+  const widthInput = overlayEl.querySelector<HTMLInputElement>('#propWidthInput')
+  const pitchInput = overlayEl.querySelector<HTMLInputElement>('#propPitchInput')
+  const brushSelect = overlayEl.querySelector<HTMLSelectElement>('#propBrushSelect')
+  const xTransCheck = overlayEl.querySelector<HTMLInputElement>('#propXTransCheck')
+  const xTransExpr = overlayEl.querySelector<HTMLInputElement>('#propXTransExpr')
+  const yTransCheck = overlayEl.querySelector<HTMLInputElement>('#propYTransCheck')
+  const yTransExpr = overlayEl.querySelector<HTMLInputElement>('#propYTransExpr')
+  const axisXSelect = overlayEl.querySelector<HTMLSelectElement>('#propAxisX')
+  const axisYSelect = overlayEl.querySelector<HTMLSelectElement>('#propAxisY')
+  const barOriginInput = overlayEl.querySelector<HTMLInputElement>('#propBarOrigin')
+  if (fileShow) fileShow.checked = true
+  if (plotType) plotType.value = 'no_dot'
+  if (lineType) lineType.value = 'solid'
+  if (dotColor) dotColor.value = defaultColor
+  if (paintColor) paintColor.value = '#ffffff'
+  if (lineColor) lineColor.value = defaultColor
+  if (sizeInput) sizeInput.value = '3'
+  if (widthInput) widthInput.value = '0.6'
+  if (pitchInput) pitchInput.value = '1'
+  if (brushSelect) brushSelect.value = 'filled'
+  if (xTransCheck) xTransCheck.checked = false
+  if (xTransExpr) xTransExpr.value = 'x'
+  if (yTransCheck) yTransCheck.checked = false
+  if (yTransExpr) yTransExpr.value = 'y'
+  if (axisXSelect) axisXSelect.value = 'x'
+  if (axisYSelect) axisYSelect.value = 'y'
+  if (barOriginInput) barOriginInput.value = '0'
+  for (const name of ['errorBarX', 'errorBarY']) {
+    overlayEl.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+      r.checked = r.value === 'none'
+    })
   }
+  populateCurveForm(overlayEl, undefined)
+
+  setPropertyDialogTarget(null)
+  overlayEl.style.display = 'flex'
+  renderSamplePreview(overlayEl)
+  focusPropCell(overlayEl, 0, 0)
 }
 
 export function showPropertyDialog(
@@ -432,6 +780,7 @@ export function showPropertyDialog(
   datasetOrName?: Dataset | string,
   targetSvg?: SVGSVGElement
 ): void {
+  isCreateMode = false
   const svg = targetSvg || getSelectedPlotSvg()
   currentTargetSvg = svg
 
@@ -459,7 +808,6 @@ export function showPropertyDialog(
   if (dataset) {
     const existingOpts = dataset.options || {}
     const fileShow = overlayEl.querySelector<HTMLInputElement>('#propFileShow')
-    const fileLineStyle = overlayEl.querySelector<HTMLSelectElement>('#propFileLineStyle')
     const plotType = overlayEl.querySelector<HTMLSelectElement>('#propPlotType')
     const lineType = overlayEl.querySelector<HTMLSelectElement>('#propLineType')
     const dotColor = overlayEl.querySelector<HTMLInputElement>('#propDotColor')
@@ -482,7 +830,6 @@ export function showPropertyDialog(
     const barOriginInput = overlayEl.querySelector<HTMLInputElement>('#propBarOrigin')
 
     if (fileShow) fileShow.checked = existingOpts.show !== false
-    if (fileLineStyle) fileLineStyle.value = existingOpts.lineStyle || 'solid'
     if (plotType) plotType.value = existingOpts.plotType || 'no_dot'
     if (lineType) lineType.value = existingOpts.lineType || 'solid'
     if (dotColor) dotColor.value = existingOpts.dotColor || '#000000'
@@ -503,6 +850,7 @@ export function showPropertyDialog(
 
     if (xColSelect) xColSelect.value = String(existingOpts.xColumn ?? 1)
     if (yColSelect) yColSelect.value = String(existingOpts.yColumn ?? 2)
+    renderPropTable(overlayEl)
     if (axisXSelect) axisXSelect.value = existingOpts.axisX === 'u' ? 'u' : 'x'
     if (axisYSelect) axisYSelect.value = existingOpts.axisY === 'r' ? 'r' : 'y'
     const cp = parseCurveParams(dataset.smpSeriesZerosLine, dataset.smpSeriesFixed5, dataset.smpSeriesStyleLine)
@@ -536,6 +884,11 @@ export function showPropertyDialog(
 }
 
 export function hidePropertyDialog(overlayEl: HTMLElement): void {
+  if (tableSyncTimer !== null) {
+    window.clearTimeout(tableSyncTimer)
+    tableSyncTimer = null
+  }
+  isCreateMode = false
   overlayEl.style.display = 'none'
   const svg = currentTargetSvg
   setPropertyDialogTarget(null)

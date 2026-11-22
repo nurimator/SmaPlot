@@ -13,6 +13,7 @@ import { pushUndoState } from '../utils/undoManager.ts'
 import {
   ANALYZE_DIVISION_DEFAULT,
   applyFft,
+  applyIfft,
   applyFunctionDraw,
   applyGaussLorentz,
   applyLsFit,
@@ -63,6 +64,7 @@ export function commitAnalyzeDoc(svg: SVGSVGElement, doc: SmpPlotDoc): void {
     }
   }
   updatePlotVisual(svg)
+  pushUndoState()
 }
 
 export function listAnalyzeSources(svg: SVGSVGElement): Dataset[] {
@@ -76,7 +78,6 @@ function recordConfig(doc: SmpPlotDoc, action: string, srcName: string, params: 
 
 export function runLsFit(svg: SVGSVGElement, srcName: string, kind: LsKind, polyDegree = 1, division = 0): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const label = kind === 'poly' ? `ls:poly${polyDegree}` : `ls:${kind}`
   const derived = kind === 'poly'
     ? applyLsFit(doc, srcName, kind, polyDegree, division)
@@ -97,7 +98,6 @@ export function runUserFit(
   division = 0
 ): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applyUserFit(doc, srcName, expr, derivs, initial, activeMask, division)
   if (!derived) return null
   recordConfig(doc, 'ls:general', srcName, { expr, division })
@@ -107,7 +107,6 @@ export function runUserFit(
 
 export function runSpline(svg: SVGSVGElement, srcName: string, mode: SplineMode, division = ANALYZE_DIVISION_DEFAULT): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applySpline(doc, srcName, mode, division)
   if (!derived) return null
   recordConfig(doc, `spline:${mode}`, srcName, { mode, division })
@@ -125,7 +124,6 @@ export function runGaussLorentz(
   division = ANALYZE_DIVISION_DEFAULT
 ): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applyGaussLorentz(doc, srcName, kind, peaks, fitOffset, offset, division)
   if (!derived) return null
   recordConfig(doc, `ext:${kind}`, srcName, { kind, fitOffset, offset, division })
@@ -135,7 +133,6 @@ export function runGaussLorentz(
 
 export function runPeakDetect(svg: SVGSVGElement, srcName: string, threshold = 0, maxPeaks = 20): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applyPeakDetect(doc, srcName, threshold, maxPeaks)
   if (!derived) return null
   recordConfig(doc, 'ext:peaks', srcName, { threshold, maxPeaks })
@@ -145,7 +142,6 @@ export function runPeakDetect(svg: SVGSVGElement, srcName: string, threshold = 0
 
 export function runSmooth(svg: SVGSVGElement, srcName: string, cutoff = 10): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applySmooth(doc, srcName, cutoff)
   if (!derived) return null
   recordConfig(doc, 'ext:smooth', srcName, { cutoff })
@@ -155,10 +151,18 @@ export function runSmooth(svg: SVGSVGElement, srcName: string, cutoff = 10): Dat
 
 export function runFft(svg: SVGSVGElement, srcName: string): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applyFft(doc, srcName)
   if (!derived) return null
   recordConfig(doc, 'ext:fft', srcName, {})
+  commitAnalyzeDoc(svg, doc)
+  return derived
+}
+
+export function runIfft(svg: SVGSVGElement, srcName: string): Dataset | null {
+  const doc = getAnalyzeDoc(svg)
+  const derived = applyIfft(doc, srcName)
+  if (!derived) return null
+  recordConfig(doc, 'ext:ifft', srcName, {})
   commitAnalyzeDoc(svg, doc)
   return derived
 }
@@ -167,7 +171,6 @@ export function runMaxMin(svg: SVGSVGElement, srcName: string, which: 'max' | 'm
   const doc = getAnalyzeDoc(svg)
   const text = applyMaxMin(doc, srcName, which)
   if (text === null) return null
-  pushUndoState()
   recordConfig(doc, `ext:${which}`, srcName, {})
   commitAnalyzeDoc(svg, doc)
   return text
@@ -181,7 +184,6 @@ export function runFunctionDraw(
   count = 200
 ): Dataset | null {
   const doc = getAnalyzeDoc(svg)
-  pushUndoState()
   const derived = applyFunctionDraw(doc, yExpr, xMin, xMax, count)
   recordConfig(doc, 'function', '', { yExpr, xMin, xMax, count })
   commitAnalyzeDoc(svg, doc)
@@ -192,7 +194,6 @@ export function runAnalyzeClear(svg: SVGSVGElement): number {
   const doc = getAnalyzeDoc(svg)
   const removed = clearAnalyze(doc)
   if (removed === 0) return 0
-  pushUndoState()
   const live = doc.datasets
   svgDataMap.set(svg, live)
   const gds = globalDataManager.getDatasets()
@@ -203,6 +204,7 @@ export function runAnalyzeClear(svg: SVGSVGElement): number {
     if (allDatasets[i].derivedKind) allDatasets.splice(i, 1)
   }
   updatePlotVisual(svg)
+  pushUndoState()
   return removed
 }
 
@@ -238,6 +240,7 @@ export function runAnalyzeRepeat(svg: SVGSVGElement): Dataset | string | null {
       if (cfg.action === 'ext:peaks') return runPeakDetect(svg, cfg.srcName, num('threshold', 0), num('maxPeaks', 20))
       if (cfg.action === 'ext:smooth') return runSmooth(svg, cfg.srcName, num('cutoff', 10))
       if (cfg.action === 'ext:fft') return runFft(svg, cfg.srcName)
+      if (cfg.action === 'ext:ifft') return runIfft(svg, cfg.srcName)
       if (cfg.action === 'ext:max' || cfg.action === 'ext:min') {
         return runMaxMin(svg, cfg.srcName, cfg.action === 'ext:max' ? 'max' : 'min')
       }
@@ -264,8 +267,8 @@ export function setDocConstants(svg: SVGSVGElement, values: number[]): void {
     const v = values[i]
     next[i] = typeof v === 'number' && isFinite(v) ? v : 0
   }
-  pushUndoState()
   doc.analyzeConstants = next
+  pushUndoState()
 }
 
 export function buildAnalyzeResultText(svg: SVGSVGElement): string {

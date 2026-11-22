@@ -8,7 +8,7 @@ import {
 } from '../../utils/scale.ts'
 import { readAxisRange } from '../../utils/axisLabels.ts'
 import { parseSmpMasks } from '../../utils/smpSeriesSpec.ts'
-import { renderAnnotations, renderDotObjects } from './annotations.ts'
+import { renderAnnotations, renderDotObjects, renderFigureObjects } from './annotations.ts'
 import { renderAxes } from './axes.ts'
 import { renderPlotCrossbar } from './crossbar.ts'
 import { getProcessedDataset } from './dataset.ts'
@@ -306,6 +306,7 @@ export function drawPlot(
   renderAxes(ctx)
   renderSeries(ctx)
   renderAnnotations(ctx)
+  renderFigureObjects(ctx)
   renderDotObjects(ctx)
   renderLegend(ctx)
 

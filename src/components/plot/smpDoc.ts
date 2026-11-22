@@ -178,6 +178,54 @@ export function getPlotValueScales(
   }
 }
 
+const hashF64Buf = new Float64Array(1)
+const hashU32Buf = new Uint32Array(hashF64Buf.buffer)
+
+function mixHash(h: number, v: number): number {
+  return Math.imul(h ^ v, 16777619) >>> 0
+}
+
+function hashStringFast(str: string): number {
+  let h = 2166136261
+  const step = str.length > 4096 ? Math.ceil(str.length / 2048) : 1
+  for (let i = 0; i < str.length; i += step) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h ^ str.length) >>> 0
+}
+
+function hashStringFull(str: string): number {
+  let h = 2166136261 ^ str.length
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 16777619)
+  }
+  return h >>> 0
+}
+
+function hashNumbersFast(arr: readonly number[]): number {
+  let h = 2166136261 ^ arr.length
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i]
+    if (Number.isFinite(v)) {
+      hashF64Buf[0] = v === 0 ? 0 : v
+      h = Math.imul(h ^ hashU32Buf[0], 16777619)
+      h = Math.imul(h ^ hashU32Buf[1], 16777619)
+    } else {
+      h = Math.imul(h ^ 0x7fffffff, 16777619)
+    }
+  }
+  return h >>> 0
+}
+
+function hashDatasetContent(ds: Dataset): number {
+  let h = 2166136261
+  if (ds.rawContent) h = mixHash(h, hashStringFull(ds.rawContent))
+  h = mixHash(h, hashNumbersFast(ds.x))
+  h = mixHash(h, hashNumbersFast(ds.y))
+  return h
+}
+
 export function captureWorkspaceDigest(): string {
   return JSON.stringify(
     activeSvgs.map((svg) => {
@@ -225,16 +273,33 @@ export function captureWorkspaceDigest(): string {
             rawLine: item.rawLine || null,
           })),
           annotationLines: (doc.annotationLines || []).map((aLine) => ({ ...aLine })),
+          legendRawObjects: (doc.legendRawObjects || []).map((r) => ({
+            legendType: r.legendType,
+            legendOrder: r.legendOrder,
+            lines: r.lines,
+          })),
+          figures: (doc.figures || []).map((f) => ({
+            fileName: f.fileName,
+            dataHash: hashStringFast(f.dataUrl),
+            xMm: f.xMm,
+            yMm: f.yMm,
+            widthMm: f.widthMm,
+            heightMm: f.heightMm,
+            absolutePos: !!f.absolutePos,
+          })),
+          masksLines: doc.masksLines || null,
           frameTitle: doc.frameTitle ? { ...doc.frameTitle } : null,
           xLabel: doc.xLabel || null,
           yLabel: doc.yLabel || null,
           datasets: datasets.map((ds) => ({
             name: ds.name,
+            filePath: ds.filePath || null,
             seriesId: ds.seriesId || null,
             dataId: ds.dataId || null,
             color: ds.color,
             xLen: ds.x.length,
             yLen: ds.y.length,
+            dataHash: hashDatasetContent(ds),
             options: ds.options || null,
           })),
         },
@@ -360,6 +425,7 @@ export function exportPlotToSmpDoc(svg: SVGSVGElement, defaultName = 'FTIR.SMP')
     rawMarker: existingDoc?.rawMarker,
     masksLines: existingDoc?.masksLines,
     legendRawObjects: existingDoc?.legendRawObjects,
+    figures: existingDoc?.figures ? existingDoc.figures.map((f) => ({ ...f })) : undefined,
   }
 }
 

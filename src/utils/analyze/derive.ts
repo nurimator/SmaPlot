@@ -9,7 +9,7 @@ import type { SplineMode } from './spline.ts'
 import { fitGaussLorentz, sampleGaussLorentz } from './gaussLorentz.ts'
 import type { GaussPeak } from './types.ts'
 import { detectPeaks, filterPeaksByThreshold, findMaximum, findMinimum } from './peak.ts'
-import { fftOfSignal, smoothFFT } from './fft.ts'
+import { fftOfSignal, ifftOfSignal, smoothFFT } from './fft.ts'
 import { sampleFunction } from './functionSeries.ts'
 import { getProcessedDataset } from '../../components/plot/dataset.ts'
 
@@ -294,6 +294,17 @@ export function applyFft(doc: SmpPlotDoc, srcName: string): Dataset | null {
   const derived = makeDerived(src, 'fft', freq, mag)
   doc.datasets = [...(doc.datasets || []), derived]
   doc.analyzeLastAction = 'ext:fft'
+  return derived
+}
+
+export function applyIfft(doc: SmpPlotDoc, srcName: string): Dataset | null {
+  const src = findSourceDataset(doc, srcName)
+  if (!src) return null
+  const { y } = sourceCoords(src, doc)
+  const { index, value } = ifftOfSignal(y)
+  const derived = makeDerived(src, 'ifft', index, value)
+  doc.datasets = [...(doc.datasets || []), derived]
+  doc.analyzeLastAction = 'ext:ifft'
   return derived
 }
 

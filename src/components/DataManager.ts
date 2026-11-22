@@ -48,6 +48,12 @@ export const globalDataManager = new DataManager()
 let activeSelectCallback: ((fileName: string) => void) | null = null
 let legendSelectCallback: ((identifiers: string[]) => void) | null = null
 let multiSelectMode = false
+let viewSwitchState: {
+  datasets: Dataset[]
+  originalShow: boolean[]
+  onUpdate: () => void
+  onCommit: () => void
+} | null = null
 
 let dmDatasetsProvider: () => Dataset[] = () => globalDataManager.getDatasets()
 let dmOverlayEl: HTMLElement | null = null
@@ -101,8 +107,54 @@ function setLegendMode(on: boolean): void {
   }
 }
 
+function renderViewSwitchList(): void {
+  if (!dmListBoxEl || !viewSwitchState) return
+  const state = viewSwitchState
+  dmListBoxEl.innerHTML = ''
+  if (state.datasets.length === 0) {
+    const emptyMsg = document.createElement('div')
+    emptyMsg.style.padding = '12px 8px'
+    emptyMsg.style.color = '#94a3b8'
+    emptyMsg.style.fontSize = '12px'
+    emptyMsg.style.textAlign = 'center'
+    emptyMsg.textContent = 'No datasets loaded'
+    dmListBoxEl.appendChild(emptyMsg)
+    return
+  }
+
+  state.datasets.forEach((ds) => {
+    const item = document.createElement('label')
+    item.className = 'dm-list-item dm-view-item'
+
+    const cb = document.createElement('input')
+    cb.type = 'checkbox'
+    cb.className = 'dm-view-check'
+    cb.checked = ds.options?.show !== false
+    cb.addEventListener('change', () => {
+      ds.options = { ...(ds.options || {}), show: cb.checked }
+      state.onUpdate()
+    })
+
+    const indicator = createSeriesIcon(ds)
+    const text = document.createElement('span')
+    text.className = 'dm-item-text'
+    const dataLabel = ds.smpDataName || `${ds.name}.txt`
+    const seriesLabel = ds.seriesIndex !== undefined ? ` [${ds.seriesIndex + 1}]` : ''
+    text.textContent = `${dataLabel}${seriesLabel}`
+
+    item.appendChild(cb)
+    item.appendChild(indicator)
+    item.appendChild(text)
+    dmListBoxEl!.appendChild(item)
+  })
+}
+
 function refreshDataManagerList(): void {
   if (!dmListBoxEl) return
+  if (viewSwitchState) {
+    renderViewSwitchList()
+    return
+  }
   renderDataManagerListBox(dmListBoxEl, dmDatasetsProvider(), (fn) => {
     const cb = activeSelectCallback
     activeSelectCallback = null
@@ -248,6 +300,13 @@ export function initDataManagerDialog(
   }
 
   okBtn?.addEventListener('click', () => {
+    if (viewSwitchState) {
+      const st = viewSwitchState
+      viewSwitchState = null
+      hideDataManagerDialog(overlayEl)
+      st.onCommit()
+      return
+    }
     if (legendSelectCallback) {
       const selectedItems = listBox?.querySelectorAll<HTMLElement>('.dm-list-item.selected') || []
       const identifiers = Array.from(selectedItems)
@@ -286,6 +345,16 @@ export function initDataManagerDialog(
     })
 
     allBtn?.addEventListener('click', () => {
+      if (viewSwitchState) {
+        const allChecked = viewSwitchState.datasets.every((ds) => ds.options?.show !== false)
+        const next = !allChecked
+        viewSwitchState.datasets.forEach((ds) => {
+          ds.options = { ...(ds.options || {}), show: next }
+        })
+        renderViewSwitchList()
+        viewSwitchState.onUpdate()
+        return
+      }
       listBox.querySelectorAll('.dm-list-item').forEach((item) => item.classList.add('selected'))
     })
   }
@@ -320,7 +389,38 @@ export function showDataManagerForLegend(
   overlayEl.style.display = 'flex'
 }
 
+export function showDataManagerForViewSwitch(
+  overlayEl: HTMLElement,
+  datasets: Dataset[],
+  onUpdate: () => void,
+  onCommit: () => void
+): void {
+  activeSelectCallback = null
+  legendSelectCallback = null
+  multiSelectMode = false
+  viewSwitchState = {
+    datasets,
+    originalShow: datasets.map((ds) => ds.options?.show !== false),
+    onUpdate,
+    onCommit,
+  }
+  setLegendMode(true)
+  if (dmTitleEl) dmTitleEl.textContent = 'View Switch'
+  renderViewSwitchList()
+  const okBtn = overlayEl.querySelector<HTMLElement>('#dmOkBtn')
+  if (okBtn) okBtn.textContent = 'OK'
+  overlayEl.style.display = 'flex'
+}
+
 export function hideDataManagerDialog(overlayEl: HTMLElement): void {
+  if (viewSwitchState) {
+    const st = viewSwitchState
+    viewSwitchState = null
+    st.datasets.forEach((ds, i) => {
+      ds.options = { ...(ds.options || {}), show: st.originalShow[i] }
+    })
+    st.onUpdate()
+  }
   legendSelectCallback = null
   multiSelectMode = false
   if (overlayEl === dmOverlayEl) dmOverlayEl = null

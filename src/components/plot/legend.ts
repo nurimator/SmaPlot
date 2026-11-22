@@ -11,12 +11,13 @@ import { createSeriesSymbol, getLineDashArray, resolveBrushFill } from './symbol
 import { seriesPitchMm } from './series.ts'
 import { getPlotOverlay, svgLegendBoxMap } from './state.ts'
 import type { LegendCellBox } from './state.ts'
-import { isReadValueMode, isTrimmingMode } from './modes.ts'
+import { isMaskingMode, isReadValueMode, isTrimmingMode } from './modes.ts'
 import {
   isObjectSelected,
   setSelectedAnnotationIndex,
   setSelectedLegendIndex,
   setSelectedPlotSvg,
+  toggleObjectSelection,
 } from './selection.ts'
 import { isPropertyTabMode } from './transform.ts'
 import { startGroupDrag } from './drag.ts'
@@ -442,7 +443,13 @@ export function renderLegend(ctx: PlotRenderContext): void {
 
     const handleLegendMouseDown = (event: MouseEvent) => {
       if (event.button !== 0) return
-      if (isTrimmingMode() || isReadValueMode() || isPropertyTabMode()) return
+      if (isTrimmingMode() || isMaskingMode() || isReadValueMode() || isPropertyTabMode()) return
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        event.preventDefault()
+        event.stopPropagation()
+        toggleObjectSelection({ kind: 'legend', svg, itemIdx })
+        return
+      }
       const wasSelected = isObjectSelected({ kind: 'legend', svg, itemIdx })
       const now = Date.now()
       if (now - lastClickTime < 350 || event.detail >= 2) {

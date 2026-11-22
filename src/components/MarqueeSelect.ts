@@ -1,5 +1,5 @@
 import { getCanvasZoom } from '../utils/canvasZoom.ts'
-import { BORDER_TOL, clearObjectSelection, getPlotSmpDoc, getSelectableObjects, hitTestAxisArea, hitsRectBorder, isObjectSelected, isPropertyTabMode, isReadValueMode, isSeriesLegendText, isTrimmingMode, setObjectSelection } from './plot/index.ts'
+import { BORDER_TOL, clearObjectSelection, getPlotSmpDoc, getSelectableObjects, hitTestAxisArea, hitsRectBorder, isMaskingMode, isObjectSelected, isPropertyTabMode, isReadValueMode, isSeriesLegendText, isTrimmingMode, setObjectSelection, toggleObjectSelection } from './plot/index.ts'
 import type { SelectableObject } from './plot/index.ts'
 import { showRectangleDialog } from './RectangleDialog.ts'
 import { showArrowDialog } from './ArrowDialog.ts'
@@ -196,6 +196,20 @@ export function handleSelectClickOrTap(startGraphX: number, startGraphY: number,
   }
 }
 
+export function findSelectableHitAt(gx: number, gy: number): SelectableObject | null {
+  const entries = getSelectableObjects()
+  const priority = (k: SelectableObject['kind']): number => (k === 'plot' ? 0 : 1)
+  const ordered = [...entries].sort((a, b) => priority(b.obj.kind) - priority(a.obj.kind))
+  for (const entry of ordered) {
+    if (entry.obj.kind === 'plot') {
+      if (hitsRectBorder(gx, gy, entry.l, entry.t, entry.w, entry.h)) return entry.obj
+    } else if (gx >= entry.l && gx <= entry.l + entry.w && gy >= entry.t && gy <= entry.t + entry.h) {
+      return entry.obj
+    }
+  }
+  return null
+}
+
 export function initMarqueeSelect(graphAreaEl: HTMLElement): void {
   let isSelecting = false
   let hasMoved = false
@@ -208,23 +222,36 @@ export function initMarqueeSelect(graphAreaEl: HTMLElement): void {
 
   workspaceEl.addEventListener('mousedown', (e: MouseEvent) => {
     if (e.button !== 0) return
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    if (e.altKey) return
     const target = e.target as HTMLElement
-    if (isTrimmingMode()) return
+    if (isTrimmingMode() || isMaskingMode()) return
     if (isReadValueMode()) return
     if (isPropertyTabMode()) return
     if (isShapeDrawing()) return
     if (target.closest('.scrollbar-v, .scrollbar-h, .workspace-right, #ctxMenu, #marqueeCtxMenu')) return
     if (target.closest('[data-dir]')) return
 
-    graphAreaEl.querySelectorAll('.marquee-selection-box, .marquee-export-box').forEach((el) => el.remove())
-
     const rect = graphAreaEl.getBoundingClientRect()
     const zoom = getCanvasZoom()
+    const gx = (e.clientX - rect.left) / zoom
+    const gy = (e.clientY - rect.top) / zoom
+
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      const hit = findSelectableHitAt(gx, gy)
+      if (hit) {
+        e.preventDefault()
+        e.stopPropagation()
+        toggleObjectSelection(hit)
+      }
+      return
+    }
+
+    graphAreaEl.querySelectorAll('.marquee-selection-box, .marquee-export-box').forEach((el) => el.remove())
+
     startClientX = e.clientX
     startClientY = e.clientY
-    startGraphX = (e.clientX - rect.left) / zoom
-    startGraphY = (e.clientY - rect.top) / zoom
+    startGraphX = gx
+    startGraphY = gy
 
     if (hitsSelectedObject(startGraphX, startGraphY)) return
 

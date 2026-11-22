@@ -11,6 +11,7 @@ import {
   svgDataMap,
   svgSmpDocMap,
   svgSmpMetaMap,
+  syncPlotDisplayMode,
   wirePlotInteractions,
 } from '../components/plot/index.ts'
 import type { SelectableObject } from '../components/plot/index.ts'
@@ -32,10 +33,12 @@ export interface WorkspaceSnapshot {
   plots: PlotSnapshot[]
   globalDatasets: Dataset[]
   selection: Array<{
-    kind: 'plot' | 'legend' | 'annotation'
+    kind: SelectableObject['kind']
     plotIdx: number
     itemIdx?: number
     annotationIdx?: number
+    dotIdx?: number
+    figureIdx?: number
   }>
 }
 
@@ -97,6 +100,8 @@ export function captureWorkspaceSnapshot(): WorkspaceSnapshot {
       plotIdx,
       itemIdx: o.itemIdx,
       annotationIdx: o.annotationIdx,
+      dotIdx: o.dotIdx,
+      figureIdx: o.figureIdx,
     }
   })
 
@@ -166,10 +171,13 @@ export function applyWorkspaceSnapshot(graphArea: HTMLElement, snapshot: Workspa
           svg,
           itemIdx: s.itemIdx,
           annotationIdx: s.annotationIdx,
+          dotIdx: s.dotIdx,
+          figureIdx: s.figureIdx,
         })
       }
     })
     setObjectSelection(restoredSel)
+    syncPlotDisplayMode()
   } finally {
     isApplyingState = false
   }

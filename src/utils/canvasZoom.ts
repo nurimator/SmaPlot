@@ -121,22 +121,44 @@ function updateCustomScrollbars(container: HTMLElement): void {
   const minPanY = minVisible - scaledH
   const maxPanY = viewH - minVisible
 
-  if (vThumb && vTrack && maxPanY > minPanY) {
+  if (vThumb && vTrack) {
     const trackH = vTrack.clientHeight
-    const thumbH = Math.max(24, Math.round((viewH / (scaledH + 300)) * trackH))
-    const ratioY = (panY - minPanY) / (maxPanY - minPanY)
-    const thumbTop = Math.round((1 - ratioY) * (trackH - thumbH))
-    vThumb.style.height = `${thumbH}px`
-    vThumb.style.top = `${Math.max(0, Math.min(trackH - thumbH, thumbTop))}px`
+    if (trackH > 0) {
+      const panRangeY = maxPanY - minPanY
+      if (panRangeY > 0) {
+        const minThumb = Math.min(24, trackH)
+        const rawThumbH = Math.round((viewH / (viewH + panRangeY)) * trackH)
+        const thumbH = Math.min(trackH, Math.max(minThumb, rawThumbH))
+        const ratioY = Math.max(0, Math.min(1, (panY - minPanY) / panRangeY))
+        const maxTop = trackH - thumbH
+        const thumbTop = Math.max(0, Math.min(maxTop, Math.round((1 - ratioY) * maxTop)))
+        vThumb.style.height = `${thumbH}px`
+        vThumb.style.top = `${thumbTop}px`
+      } else {
+        vThumb.style.height = `${trackH}px`
+        vThumb.style.top = '0px'
+      }
+    }
   }
 
-  if (hThumb && hTrack && maxPanX > minPanX) {
+  if (hThumb && hTrack) {
     const trackW = hTrack.clientWidth
-    const thumbW = Math.max(24, Math.round((viewW / (scaledW + 300)) * trackW))
-    const ratioX = (panX - minPanX) / (maxPanX - minPanX)
-    const thumbLeft = Math.round((1 - ratioX) * (trackW - thumbW))
-    hThumb.style.width = `${thumbW}px`
-    hThumb.style.left = `${Math.max(0, Math.min(trackW - thumbW, thumbLeft))}px`
+    if (trackW > 0) {
+      const panRangeX = maxPanX - minPanX
+      if (panRangeX > 0) {
+        const minThumb = Math.min(24, trackW)
+        const rawThumbW = Math.round((viewW / (viewW + panRangeX)) * trackW)
+        const thumbW = Math.min(trackW, Math.max(minThumb, rawThumbW))
+        const ratioX = Math.max(0, Math.min(1, (panX - minPanX) / panRangeX))
+        const maxLeft = trackW - thumbW
+        const thumbLeft = Math.max(0, Math.min(maxLeft, Math.round((1 - ratioX) * maxLeft)))
+        hThumb.style.width = `${thumbW}px`
+        hThumb.style.left = `${thumbLeft}px`
+      } else {
+        hThumb.style.width = `${trackW}px`
+        hThumb.style.left = '0px'
+      }
+    }
   }
 }
 

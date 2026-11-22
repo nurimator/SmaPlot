@@ -115,3 +115,27 @@ export function fftOfSignal(y: number[]): { freq: number[]; mag: number[] } {
   }
   return { freq, mag }
 }
+
+export function ifftOfSignal(y: number[]): { index: number[]; value: number[] } {
+  const vals = y.filter((v) => !isMissingValue(v))
+  if (vals.length < 2) return { index: [], value: [] }
+  const m = vals.length - 1
+  const half = m >= 2 && (m & (m - 1)) === 0 ? m : nextPow2(vals.length)
+  const size = half * 2
+  const real = new Array<number>(size).fill(0)
+  const imag = new Array<number>(size).fill(0)
+  for (let i = 0; i < vals.length && i <= half; i++) {
+    real[i] = vals[i]
+    if (i > 0 && i < half) {
+      real[size - i] = vals[i]
+    }
+  }
+  fftInverse(real, imag)
+  const index: number[] = []
+  const value: number[] = []
+  for (let i = 0; i < size; i++) {
+    index.push(i)
+    value.push(real[i])
+  }
+  return { index, value }
+}

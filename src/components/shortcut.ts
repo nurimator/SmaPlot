@@ -6,6 +6,7 @@ export interface ShortcutSpec {
   shift?: boolean
   alt?: boolean
   allowInEditable?: boolean
+  allowInModal?: boolean
 }
 
 interface RegisteredShortcut {
@@ -22,12 +23,21 @@ function isEditableTarget(): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
 }
 
+function hasOpenModal(): boolean {
+  const overlays = document.querySelectorAll<HTMLElement>('.modal-overlay')
+  for (const el of overlays) {
+    if (window.getComputedStyle(el).display !== 'none') return true
+  }
+  return false
+}
+
 function matchSpec(e: KeyboardEvent, spec: ShortcutSpec): boolean {
   if (e.key.toLowerCase() !== spec.key.toLowerCase()) return false
   if ((e.ctrlKey || e.metaKey) !== !!spec.ctrlOrCmd) return false
   if (e.shiftKey !== !!spec.shift) return false
   if (e.altKey !== !!spec.alt) return false
   if (spec.allowInEditable !== true && isEditableTarget()) return false
+  if (spec.allowInModal !== true && hasOpenModal()) return false
   return true
 }
 
@@ -125,12 +135,11 @@ export interface AppShortcutHandlers {
   hideContextMenu: () => void
   zoomStep: (delta: number) => void
   resetZoom: () => void
-  openXAxis: () => void
-  openYAxis: () => void
+  selectAll: () => void
 }
 
 export function initAppShortcuts(h: AppShortcutHandlers): void {
-  registerShortcut({ key: 'Escape', allowInEditable: true }, () => h.hideContextMenu())
+  registerShortcut({ key: 'Escape', allowInEditable: true, allowInModal: true }, () => h.hideContextMenu())
 
   registerShortcut({ key: 'Delete' }, (e) => {
     e.preventDefault()
@@ -140,9 +149,9 @@ export function initAppShortcuts(h: AppShortcutHandlers): void {
     e.preventDefault()
     if (h.deleteSelectedObjects()) h.pushUndoState()
   })
-  registerShortcut({ key: 'd', ctrlOrCmd: true }, (e) => {
+  registerShortcut({ key: 'a', ctrlOrCmd: true }, (e) => {
     e.preventDefault()
-    if (h.deleteSelectedObjects()) h.pushUndoState()
+    h.selectAll()
   })
   registerShortcut({ key: 'z', ctrlOrCmd: true }, (e) => {
     e.preventDefault()
@@ -152,13 +161,9 @@ export function initAppShortcuts(h: AppShortcutHandlers): void {
     e.preventDefault()
     h.redo()
   })
-  registerShortcut({ key: 'x', ctrlOrCmd: true }, (e) => {
-    e.preventDefault()
-    h.openXAxis()
-  })
   registerShortcut({ key: 'y', ctrlOrCmd: true }, (e) => {
     e.preventDefault()
-    h.openYAxis()
+    h.redo()
   })
   registerShortcut({ key: 's', ctrlOrCmd: true }, (e) => {
     e.preventDefault()

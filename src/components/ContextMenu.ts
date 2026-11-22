@@ -4,7 +4,11 @@ export function initContextMenu(
 ): void {
   const items = ctxMenu.querySelectorAll<HTMLElement>('.context-menu-item')
   items.forEach((item) => {
-    item.addEventListener('click', () => {
+    item.addEventListener('click', (e) => {
+      if (item.classList.contains('disabled')) {
+        e.stopPropagation()
+        return
+      }
       const actionKey = item.getAttribute('data-ctx') || item.textContent?.trim() || ''
       hideContextMenu(ctxMenu)
       onItemClick(actionKey)

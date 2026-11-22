@@ -23,18 +23,19 @@ function makePlotFrame(svg: SVGSVGElement): PlotFrame {
 }
 
 function findPlotFrameAt(gx: number, gy: number): PlotFrame | null {
-  if (activeSvgs.length === 0) return null
+  const visible = activeSvgs.filter((s) => s.style.display !== 'none')
+  if (visible.length === 0) return null
 
-  for (let i = activeSvgs.length - 1; i >= 0; i--) {
-    const svg = activeSvgs[i]
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const svg = visible[i]
     const frame = makePlotFrame(svg)
     if (gx >= frame.l && gx <= frame.l + frame.w && gy >= frame.t && gy <= frame.t + frame.h) {
       return frame
     }
   }
 
-  for (let i = activeSvgs.length - 1; i >= 0; i--) {
-    const svg = activeSvgs[i]
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const svg = visible[i]
     const left = parseFloat(svg.style.left) || 0
     const top = parseFloat(svg.style.top) || 0
     const width = parseFloat(svg.style.width) || 400
@@ -45,17 +46,17 @@ function findPlotFrameAt(gx: number, gy: number): PlotFrame | null {
   }
 
   const selSvg = getSelectedPlotSvg()
-  if (selSvg && activeSvgs.includes(selSvg)) {
+  if (selSvg && visible.includes(selSvg)) {
     return makePlotFrame(selSvg)
   }
 
-  if (activeSvgs.length === 1) {
-    return makePlotFrame(activeSvgs[0])
+  if (visible.length === 1) {
+    return makePlotFrame(visible[0])
   }
 
   let closest: PlotFrame | null = null
   let minDist = Infinity
-  for (const svg of activeSvgs) {
+  for (const svg of visible) {
     const frame = makePlotFrame(svg)
     const cx = frame.l + frame.w / 2
     const cy = frame.t + frame.h / 2

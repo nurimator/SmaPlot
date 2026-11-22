@@ -260,3 +260,13 @@ export function parseSmpMasks(masksLines: readonly string[] | undefined): SmpMas
   }
   return regions
 }
+
+export function formatSmpMasks(regions: readonly SmpMaskRegion[]): string[] {
+  if (regions.length === 0) return ['0', '0', '0']
+  return [
+    String(regions.length),
+    ...regions.map((r) => `${r.seriesIndex} ${r.xMin} ${r.xMax} ${r.yMin} ${r.yMax}`),
+    '0',
+    '0',
+  ]
+}

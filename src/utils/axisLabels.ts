@@ -81,6 +81,58 @@ export function readAxisLabelFormat(spec: SmpAxisSpec | undefined): AxisLabelFor
   }
 }
 
+function ensureFixedTailTokens(spec: SmpAxisSpec): string[] {
+  const existing = (spec.rawFixedTail || '').trim().split(/\s+/).filter(Boolean)
+  const defaults = ['0', '0', '10000', '-1', '-1', '0', '1', '0', '0', '1', '5', '5', '1.000000e+00', '1']
+  const out = [...defaults]
+  for (let i = 0; i < existing.length; i++) {
+    out[i] = existing[i]
+  }
+  return out
+}
+
+export function writeAxisRange(spec: SmpAxisSpec, range: Partial<AxisRangeSpec>): void {
+  const tok = ensureFixedTailTokens(spec)
+  if (range.limited !== undefined) tok[0] = range.limited ? '1' : '0'
+  if (range.startRatio !== undefined && Number.isFinite(range.startRatio)) {
+    tok[1] = String(Math.round(Math.max(0, Math.min(1, range.startRatio)) * 10000))
+  }
+  if (range.endRatio !== undefined && Number.isFinite(range.endRatio)) {
+    tok[2] = String(Math.round(Math.max(0, Math.min(1, range.endRatio)) * 10000))
+  }
+  if (range.crossPos !== undefined && Number.isFinite(range.crossPos)) {
+    tok[3] = String(Math.round(range.crossPos))
+  }
+  spec.rawFixedTail = tok.join(' ')
+}
+
+export function writeAxisLabelFormat(spec: SmpAxisSpec, fmt: Partial<AxisLabelFormat>): void {
+  const tok = ensureFixedTailTokens(spec)
+  if (fmt.labelCount !== undefined && Number.isFinite(fmt.labelCount)) {
+    tok[4] = String(fmt.labelCount < 0 ? -1 : Math.round(fmt.labelCount))
+  }
+  if (fmt.labelStart !== undefined && Number.isFinite(fmt.labelStart)) {
+    tok[5] = String(Math.max(0, Math.round(fmt.labelStart)))
+  }
+  if (fmt.labelInterval !== undefined && Number.isFinite(fmt.labelInterval)) {
+    tok[6] = String(Math.max(1, Math.round(fmt.labelInterval)))
+  }
+  if (fmt.addPlus !== undefined) {
+    spec.addPlusSign = fmt.addPlus
+    tok[7] = fmt.addPlus ? '1' : '0'
+  }
+  if (fmt.keepZeros !== undefined) tok[8] = fmt.keepZeros ? '1' : '0'
+  if (fmt.zeroAsInt !== undefined) tok[9] = fmt.zeroAsInt ? '1' : '0'
+  if (fmt.intDigits !== undefined && Number.isFinite(fmt.intDigits)) {
+    tok[10] = String(Math.max(1, Math.min(12, Math.round(fmt.intDigits))))
+  }
+  if (fmt.fracDigits !== undefined && Number.isFinite(fmt.fracDigits)) {
+    tok[11] = String(Math.max(0, Math.min(12, Math.round(fmt.fracDigits))))
+  }
+  if (fmt.drawExponent !== undefined) tok[13] = fmt.drawExponent ? '1' : '0'
+  spec.rawFixedTail = tok.join(' ')
+}
+
 export function axisLabelExponent(min: number, max: number, format: AxisLabelFormat): number {
   const peak = Math.max(Math.abs(min), Math.abs(max))
   if (!Number.isFinite(peak) || peak <= 0) return 0

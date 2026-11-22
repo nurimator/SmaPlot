@@ -9,6 +9,7 @@ export {
   getDatasetRawMinMax,
   getProcessedDataset,
   getRawDatasetCoords,
+  invalidateDatasetCache,
   isSeriesLegendText,
 } from './dataset.ts'
 export { drawPlot, updatePlotVisual } from './drawPlot.ts'
@@ -30,6 +31,7 @@ export {
   clearAllPlots,
   createDefaultPlot,
   createPlot,
+  getNextAutoRenewColor,
   loadSmpProject,
   removeDatasetFromAllPlots,
   removeDatasetFromPlot,
@@ -37,29 +39,41 @@ export {
   setPlotFileDropHandler,
   wirePlotInteractions,
 } from './lifecycle.ts'
-export { isReadValueMode, isTrimmingMode, setReadValueMode, setTrimmingMode } from './modes.ts'
+export { isMaskingMode, isReadValueMode, isTrimmingMode, setMaskingMode, setReadValueMode, setTrimmingMode } from './modes.ts'
 export {
+  alignSelectedObjects,
   clearMarqueeSelection,
   clearObjectSelection,
+  copySelectedObjects,
+  cutSelectedObjects,
   deleteSelectedObjects,
+  duplicateSelectedObjects,
   getExplicitSelectedPlotSvg,
   getMultiSelectedSvgs,
+  getPlotDisplayMode,
   getPlotSvgFromElement,
   getSelectedAnnotationIndex,
   getSelectedLegendIndex,
   getSelectedObjects,
   getSelectedPlotSvg,
+  hasObjectClipboard,
   isMultiSelected,
   isObjectSelected,
+  pasteClipboardObjects,
+  reorderSelectedObjects,
   setLastSelectedPlotSvg,
   setMarqueeSelection,
   setObjectSelection,
+  setPlotDisplayMode,
   setSelectedAnnotationIndex,
   setSelectedLegendIndex,
   setSelectedPlotSvg,
+  subscribeSelectionState,
+  syncPlotDisplayMode,
+  toggleObjectSelection,
   updateSelectionBorder,
 } from './selection.ts'
-export type { SelectableObject } from './selection.ts'
+export type { AlignMode, SelectableObject } from './selection.ts'
 export { renderSeries } from './series.ts'
 export {
   SMP_SCALE,

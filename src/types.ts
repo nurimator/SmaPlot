@@ -222,6 +222,17 @@ export interface SmpLegendRawObject {
   legendOrder: number
 }
 
+export interface SmpFigureItem {
+  fileName: string
+  dataUrl: string
+  xMm: number
+  yMm: number
+  widthMm: number
+  heightMm: number
+  absolutePos?: boolean
+  aspectRatio?: number
+}
+
 export interface AnalyzeLastConfig {
   action: string
   srcName: string
@@ -237,6 +248,7 @@ export interface SmpPlotDoc {
   rawMarker?: string
   masksLines?: string[]
   legendRawObjects?: SmpLegendRawObject[]
+  figures?: SmpFigureItem[]
   left: number
   top: number
   width: number
