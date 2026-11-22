@@ -1,23 +1,57 @@
-import type { Dataset } from '../../types.ts'
-import { evaluateMathExpr, readDataColumns } from '../../utils/dataset.ts'
+import type { Dataset, SmpMaskRegion } from '../../types.ts'
+import {
+  applyMovingAverage,
+  evaluateMathExpr,
+  evaluateSeriesMathExpr,
+  readDataColumns,
+} from '../../utils/dataset.ts'
+import {
+  parseSeriesCountLine,
+  parseSeriesFillLine,
+  parseSeriesStyleLine,
+  resolveColumnIndex,
+} from '../../utils/smpSeriesSpec.ts'
+
+export interface DatasetProcessContext {
+  constants?: readonly number[]
+  plotDatasets?: readonly Dataset[]
+  masks?: readonly SmpMaskRegion[]
+  seriesIndex?: number
+}
 
 const processedCache = new WeakMap<Dataset, { key: string; x: number[]; y: number[] }>()
 
-export function getRawDatasetCoords(ds: Dataset): { x: number[]; y: number[] } {
+export function getRawDatasetCoords(ds: Dataset): { x: number[]; y: number[]; keptRows: string[][] } {
   const opts = ds.options || {}
   let sourceX = ds.x
   let sourceY = ds.y
+  let keptRows: string[][] = []
+
+  const countSpec = parseSeriesCountLine(ds.smpSeriesCountLine)
+  const styleSpec = parseSeriesStyleLine(ds.smpSeriesStyleLine)
+  const fillSpec = parseSeriesFillLine(ds.smpSeriesFillLine)
 
   if (ds.rawLines && ds.rawLines.length > 0) {
-    const xIdx = Math.max(0, (opts.xColumn || 1) - 1)
-    const yIdx = Math.max(0, (opts.yColumn || 2) - 1)
-    const { x: px, y: py } = readDataColumns(ds.rawLines, xIdx, yIdx)
-    if (px.length > 0 && py.length > 0) {
-      sourceX = px
-      sourceY = py
+    const xIdx = resolveColumnIndex(opts.xColumn, countSpec?.columnX, 0)
+    const yIdx = resolveColumnIndex(opts.yColumn, countSpec?.columnY, 1)
+    const picked = readDataColumns(ds.rawLines, xIdx, yIdx, {
+      startRow: countSpec?.startRow,
+      endRow: countSpec?.endRow,
+      rowStep: fillSpec?.rowStep,
+      absoluteLineNum: styleSpec?.absoluteLineNum,
+      ignoreComments: styleSpec?.ignoreComments,
+      tabAsSpace: styleSpec?.tabAsSpace,
+      rawText: ds.smpDataRawText,
+    })
+    if (picked.x.length > 0 && picked.y.length > 0) {
+      sourceX = picked.x
+      sourceY = picked.y
+      keptRows = picked.keptRows
     }
   }
-  return { x: sourceX, y: sourceY }
+  if (fillSpec && fillSpec.xAvg > 0) sourceX = applyMovingAverage(sourceX, fillSpec.xAvg)
+  if (fillSpec && fillSpec.yAvg > 0) sourceY = applyMovingAverage(sourceY, fillSpec.yAvg)
+  return { x: sourceX, y: sourceY, keptRows }
 }
 
 function formatNumber(num: number): string {
@@ -143,9 +177,69 @@ export function getDatasetRawMinMax(ds: Dataset): {
   return { rawXMin, rawXMax, rawYMin, rawYMax }
 }
 
-export function getProcessedDataset(ds: Dataset): Dataset {
+function applyMasks(
+  xs: number[],
+  ys: number[],
+  masks: readonly SmpMaskRegion[] | undefined,
+  seriesIndex: number | undefined
+): { x: number[]; y: number[] } {
+  if (!masks || masks.length === 0) return { x: xs, y: ys }
+  const active = masks.filter(
+    (m) => m.seriesIndex === 0 || (seriesIndex !== undefined && m.seriesIndex === seriesIndex + 1)
+  )
+  if (active.length === 0) return { x: xs, y: ys }
+  const outX = [...xs]
+  const outY = [...ys]
+  const n = Math.min(outX.length, outY.length)
+  for (let i = 0; i < n; i++) {
+    const px = outX[i]
+    const py = outY[i]
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue
+    for (const m of active) {
+      if (px > m.xMin && px < m.xMax && py > m.yMin && py < m.yMax) {
+        outX[i] = NaN
+        outY[i] = NaN
+        break
+      }
+    }
+  }
+  return { x: outX, y: outY }
+}
+
+function datasetDependencySignature(datasets: readonly Dataset[] | undefined): string {
+  if (!datasets || datasets.length === 0) return ''
+  return datasets
+    .map((d) => {
+      const o = d.options || {}
+      const n = d.rawLines?.length ?? d.x.length
+      const last = Math.max(0, d.x.length - 1)
+      return [
+        n, o.xColumn ?? '', o.yColumn ?? '',
+        d.smpSeriesCountLine || '', d.smpSeriesStyleLine || '', d.smpSeriesFillLine || '',
+        d.x[0] ?? '', d.y[0] ?? '', d.x[last] ?? '', d.y[last] ?? '',
+      ].join(',')
+    })
+    .join(';')
+}
+
+export function getProcessedDataset(ds: Dataset, ctx?: DatasetProcessContext): Dataset {
   const opts = ds.options || {}
-  const key = `${opts.xColumn || 1}|${opts.yColumn || 2}|${opts.xTransCheck ? 1 : 0}|${opts.xExpr || ''}|${opts.yTransCheck ? 1 : 0}|${opts.yExpr || ''}`
+  const needsColRef =
+    (!!opts.xTransCheck && !!opts.xExpr && opts.xExpr.includes('#')) ||
+    (!!opts.yTransCheck && !!opts.yExpr && opts.yExpr.includes('#'))
+  const constKey = ctx?.constants ? ctx.constants.join(',') : ''
+  const maskKey = ctx?.masks
+    ? ctx.masks.map((m) => `${m.seriesIndex}:${m.xMin}:${m.xMax}:${m.yMin}:${m.yMax}`).join(';')
+    : ''
+  const crossKey = needsColRef ? datasetDependencySignature(ctx?.plotDatasets) : ''
+  const sIdx = ctx?.seriesIndex ?? ds.seriesIndex
+  const key = [
+    opts.xColumn ?? '', opts.yColumn ?? '',
+    opts.xTransCheck ? 1 : 0, opts.xExpr || '',
+    opts.yTransCheck ? 1 : 0, opts.yExpr || '',
+    ds.smpSeriesCountLine || '', ds.smpSeriesStyleLine || '', ds.smpSeriesFillLine || '',
+    constKey, maskKey, sIdx ?? '', crossKey,
+  ].join('|')
   const cached = processedCache.get(ds)
 
   let sourceX: number[]
@@ -155,19 +249,23 @@ export function getProcessedDataset(ds: Dataset): Dataset {
     sourceY = cached.y
   } else {
     const rawCoords = getRawDatasetCoords(ds)
-    sourceX = rawCoords.x
-    sourceY = rawCoords.y
+    const rawX = rawCoords.x
+    const rawY = rawCoords.y
+    const allRawLines = needsColRef
+      ? ctx?.plotDatasets?.map((d) => getRawDatasetCoords(d).keptRows)
+      : undefined
 
-    const newX = opts.xTransCheck && opts.xExpr
-      ? sourceX.map((val) => evaluateMathExpr(opts.xExpr!, val, 'x'))
-      : sourceX
-    const newY = opts.yTransCheck && opts.yExpr
-      ? sourceY.map((val) => evaluateMathExpr(opts.yExpr!, val, 'y'))
-      : sourceY
+    const transX = opts.xTransCheck && opts.xExpr
+      ? evaluateSeriesMathExpr(opts.xExpr, rawX, rawY, 'x', ctx?.constants, rawCoords.keptRows, allRawLines)
+      : rawX
+    const transY = opts.yTransCheck && opts.yExpr
+      ? evaluateSeriesMathExpr(opts.yExpr, rawX, rawY, 'y', ctx?.constants, rawCoords.keptRows, allRawLines)
+      : rawY
 
-    processedCache.set(ds, { key, x: newX, y: newY })
-    sourceX = newX
-    sourceY = newY
+    const masked = applyMasks(transX, transY, ctx?.masks, sIdx)
+    processedCache.set(ds, { key, x: masked.x, y: masked.y })
+    sourceX = masked.x
+    sourceY = masked.y
   }
 
   return { ...ds, x: sourceX, y: sourceY, options: opts }
@@ -196,5 +294,5 @@ export function datasetMatchesIdentifier(ds: Dataset, identifier: string): boole
 }
 
 export function isSeriesLegendText(text: string): boolean {
-  return /^%\d+E/.test((text || '').trim())
+  return /^%\d+[EFef]/.test((text || '').trim())
 }

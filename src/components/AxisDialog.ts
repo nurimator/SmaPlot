@@ -52,6 +52,8 @@ function syncAxisPair(source: SmpAxisSpec, target: SmpAxisSpec): void {
   target.rawFixedTail = source.rawFixedTail
   target.rawLine2Tail = source.rawLine2Tail
   target.rawFontExtra = source.rawFontExtra
+  target.hasLabelFormula = source.hasLabelFormula
+  target.labelFormula = source.labelFormula
 }
 
 export function initAxisDialog(overlayEl: HTMLElement): void {

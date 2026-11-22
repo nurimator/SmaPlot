@@ -1,12 +1,14 @@
 import type { SmpAxisSpec } from '../../types.ts'
-import { getLogAxisTicks, resolveAxisStep } from '../../utils/scale.ts'
+import { getInverseAxisTicks, getLogAxisTicks, resolveAxisStep, type ValueScaleKind } from '../../utils/scale.ts'
 import {
   axisLabelExponent,
   formatAxisValue,
   logDecadeExponent,
   readAxisLabelFormat,
+  readAxisRange,
   selectAxisLabelIndices,
 } from '../../utils/axisLabels.ts'
+import { evaluateMathExprWithConstants } from '../../utils/dataset.ts'
 
 import { createSVGElement, PX_PER_MM, ptToPx } from './svg.ts'
 import { getLineDashArray } from './symbols.ts'
@@ -26,24 +28,47 @@ function planAxisLabels(
   min: number,
   max: number,
   isLog: boolean,
-  skipZero: boolean
+  skipZero: boolean,
+  constants?: readonly number[]
 ): AxisLabelPlan {
   const format = readAxisLabelFormat(spec)
   const decadeOnly = isLog && spec?.scaleType === 1
-  const exponent = isLog ? 0 : axisLabelExponent(min, max, format)
+  const formula = spec?.hasLabelFormula && spec.labelFormula ? spec.labelFormula.trim() : ''
   const counted = ticks.filter((v) => !(skipZero && v === 0))
+  const mappedValues = formula
+    ? counted.map((v) => evaluateMathExprWithConstants(formula, v, 'x', constants))
+    : counted
+  let expMin = min
+  let expMax = max
+  if (formula) {
+    let lo = Infinity
+    let hi = -Infinity
+    for (const mv of mappedValues) {
+      if (Number.isFinite(mv)) {
+        if (mv < lo) lo = mv
+        if (mv > hi) hi = mv
+      }
+    }
+    if (Number.isFinite(lo) && Number.isFinite(hi)) {
+      expMin = lo
+      expMax = hi
+    }
+  }
+  const exponent = isLog ? 0 : axisLabelExponent(expMin, expMax, format)
   const picked = selectAxisLabelIndices(counted.length, format)
   const labels = new Map<number, LabelRun[]>()
   counted.forEach((v, index) => {
     if (!picked.has(index)) return
-    if (decadeOnly) {
-      const decade = logDecadeExponent(v)
+    const displayVal = mappedValues[index]
+    if (!Number.isFinite(displayVal)) return
+    if (decadeOnly && !formula) {
+      const decade = logDecadeExponent(displayVal)
       if (decade !== null) labels.set(v, [{ text: '10' }, { text: String(decade), sup: true }])
       return
     }
-    labels.set(v, [{ text: formatAxisValue(v, format, exponent) }])
+    labels.set(v, [{ text: formatAxisValue(displayVal, format, exponent) }])
   })
-  return { labels, exponent, showExponent: format.drawExponent && exponent !== 0 && !decadeOnly && labels.size > 0 }
+  return { labels, exponent, showExponent: format.drawExponent && exponent !== 0 && (!decadeOnly || !!formula) && labels.size > 0 }
 }
 
 function applyGridDash(path: SVGElement, style: string, widthPx: number, rawPitch: string | undefined): void {
@@ -158,10 +183,11 @@ export function renderAxes(ctx: PlotRenderContext): void {
     maxVal: number,
     stepVal: number,
     divs: number,
-    logScale: boolean,
+    kind: ValueScaleKind,
     showSubTicks: boolean
   ): { major: number[]; minor: number[] } => {
-    if (logScale) return getLogAxisTicks(minVal, maxVal, showSubTicks, stepVal)
+    if (kind === 'log') return getLogAxisTicks(minVal, maxVal, showSubTicks, stepVal)
+    if (kind === 'inverse') return getInverseAxisTicks(minVal, maxVal, stepVal, divs, showSubTicks)
     const major = getMajorTicks(minVal, maxVal, stepVal)
     return {
       major,
@@ -176,13 +202,19 @@ export function renderAxes(ctx: PlotRenderContext): void {
   const isFramePlain = frameType === 2
   const isAxisMode = frameType === 3
   const suppressTopRight = isFramePlain || isAxisMode
+  const xRange = readAxisRange(smpDoc?.axisX)
+  const yRange = readAxisRange(smpDoc?.axisY)
+  const xLoPx = margin.l + xRange.startRatio * plotW
+  const xHiPx = margin.l + xRange.endRatio * plotW
+  const xTickPx = ctx.xValueScale.tickToPixel
+  const yTickPx = ctx.yValueScale.tickToPixel
   const subDivsX = ctx.autoSubDivsX !== null ? ctx.autoSubDivsX : smpDoc?.axisX.subDivs || 5
   const xTickValues = getAxisTicks(
     ctx.xMin,
     ctx.xMax,
     ctx.xStep,
     subDivsX,
-    ctx.xValueScale.kind === 'log',
+    ctx.xValueScale.kind,
     smpDoc?.axisX.showSubTicks !== false
   )
   const xMajorTicks = xTickValues.major
@@ -219,9 +251,10 @@ export function renderAxes(ctx: PlotRenderContext): void {
   const topY = margin.t
   const zeroY = sy(0)
   const yLo = Math.min(ctx.yMin, ctx.yMax)
-  const yHi = Math.max(ctx.yMin, ctx.yMax)
   const axisXBaseY = isAxisMode
-    ? (yLo <= 0 && yHi >= 0 ? zeroY : yLo > 0 ? bottomY : topY)
+    ? (xRange.crossPos >= 0
+        ? bottomY - (Math.min(10000, xRange.crossPos) / 10000) * plotH
+        : (ctx.yValueScale.contains(0) ? zeroY : yLo > 0 ? bottomY : topY))
     : bottomY
 
   let xTickPathD = ''
@@ -230,8 +263,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
 
   if (showXTicks) {
     xMajorTicks.forEach((v) => {
-      const px = sx(v)
-      if (px >= margin.l - 0.5 && px <= margin.l + plotW + 0.5) {
+      const px = xTickPx(v)
+      if (px >= xLoPx - 0.5 && px <= xHiPx + 0.5) {
         const bYStart = xMajOut ? axisXBaseY + xMajLen : axisXBaseY
         const bYEnd = isSection ? (xMajIn ? topY : axisXBaseY) : (xMajIn ? axisXBaseY - xMajLen : axisXBaseY)
         if (xMajIn || xMajOut) {
@@ -241,8 +274,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
 
     xMinorTicks.forEach((v) => {
-      const px = sx(v)
-      if (px >= margin.l - 0.5 && px <= margin.l + plotW + 0.5) {
+      const px = xTickPx(v)
+      if (px >= xLoPx - 0.5 && px <= xHiPx + 0.5) {
         const bYStart = xMinOut ? axisXBaseY + xMinLen : axisXBaseY
         const bYEnd = isSection ? (xMinIn ? topY : axisXBaseY) : (xMinIn ? axisXBaseY - xMinLen : axisXBaseY)
         if (xMinIn || xMinOut) {
@@ -252,13 +285,13 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
   }
 
-  const xPlan = planAxisLabels(smpDoc?.axisX, xMajorTicks, ctx.xMin, ctx.xMax, ctx.xValueScale.kind === 'log', mergeZero)
+  const xPlan = planAxisLabels(smpDoc?.axisX, xMajorTicks, ctx.xMin, ctx.xMax, ctx.xValueScale.kind === 'log', mergeZero, smpDoc?.analyzeConstants)
   if (showXLabels) {
     xMajorTicks.forEach((v) => {
       const runs = xPlan.labels.get(v)
       if (!runs) return
-      const px = sx(v)
-      if (px >= margin.l - 2 && px <= margin.l + plotW + 2) {
+      const px = xTickPx(v)
+      if (px >= xLoPx - 2 && px <= xHiPx + 2) {
         const label = createSVGElement('text')
         label.setAttribute('x', String(px + xShiftRight))
         label.setAttribute('y', String(axisXBaseY + xShiftDown + xRenderFontSize))
@@ -274,7 +307,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
       }
     })
     appendExponentLabel(
-      xLabelFrag, xPlan, margin.l + plotW + xShiftRight, axisXBaseY + xShiftDown + xRenderFontSize * 1.2,
+      xLabelFrag, xPlan, xHiPx + xShiftRight, axisXBaseY + xShiftDown + xRenderFontSize * 1.2,
       'end', 'hanging', xRenderFontSize, xFontFamily, xLabelColor
     )
   }
@@ -307,6 +340,9 @@ export function renderAxes(ctx: PlotRenderContext): void {
 
   // --- AXIS-2 (Top / U) ---
   const uSpec = smpDoc?.axisTop || smpDoc?.axisX
+  const uRange = readAxisRange(!ctx.syncWithU && smpDoc?.axisTop ? smpDoc.axisTop : smpDoc?.axisX)
+  const uLoPx = margin.l + uRange.startRatio * plotW
+  const uHiPx = margin.l + uRange.endRatio * plotW
   let uMin = ctx.uMin
   let uMax = ctx.uMax
   let subDivsU = subDivsX
@@ -315,7 +351,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
     uMax,
     ctx.xStep,
     subDivsU,
-    ctx.uValueScale.kind === 'log',
+    ctx.uValueScale.kind,
     uSpec?.showSubTicks !== false
   )
   let uMajorTicks = uTickValues.major
@@ -340,7 +376,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
       uMax,
       stepResult.increment,
       subDivsU,
-      logScale,
+      ctx.uValueScale.kind,
       smpDoc.axisTop.showSubTicks !== false
     )
     uMajorTicks = uTickValues.major
@@ -350,6 +386,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
   }
 
   const su = ctx.uValueScale.valueToPixel
+  const uTickPx = ctx.uValueScale.tickToPixel
 
   const uFontFamily = uSpec?.fontFamily || xFontFamily
   const uRenderFontSize = ptToPx(uSpec?.fontSize || 24)
@@ -379,8 +416,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
 
   if (showUTicks) {
     uMajorTicks.forEach((v) => {
-      const px = su(v)
-      if (px >= margin.l - 0.5 && px <= margin.l + plotW + 0.5) {
+      const px = uTickPx(v)
+      if (px >= uLoPx - 0.5 && px <= uHiPx + 0.5) {
         if (isSection && ctx.syncWithU) {
           if (uMajOut) {
             uTickPathD += `M${px} ${topY - uMajLen}V${topY}`
@@ -396,8 +433,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
 
     uMinorTicks.forEach((v) => {
-      const px = su(v)
-      if (px >= margin.l - 0.5 && px <= margin.l + plotW + 0.5) {
+      const px = uTickPx(v)
+      if (px >= uLoPx - 0.5 && px <= uHiPx + 0.5) {
         if (isSection && ctx.syncWithU) {
           if (uMinOut) {
             uSubTickPathD += `M${px} ${topY - uMinLen}V${topY}`
@@ -413,13 +450,13 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
   }
 
-  const uPlan = planAxisLabels(uSpec, uMajorTicks, uMin, uMax, ctx.uValueScale.kind === 'log', false)
+  const uPlan = planAxisLabels(uSpec, uMajorTicks, uMin, uMax, ctx.uValueScale.kind === 'log', false, smpDoc?.analyzeConstants)
   if (showULabels) {
     uMajorTicks.forEach((v) => {
       const runs = uPlan.labels.get(v)
       if (!runs) return
-      const px = su(v)
-      if (px >= margin.l - 2 && px <= margin.l + plotW + 2) {
+      const px = uTickPx(v)
+      if (px >= uLoPx - 2 && px <= uHiPx + 2) {
         const label = createSVGElement('text')
         label.setAttribute('x', String(px + uShiftRight))
         label.setAttribute('y', String(topY + uShiftDown))
@@ -435,7 +472,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
       }
     })
     appendExponentLabel(
-      uLabelFrag, uPlan, margin.l + plotW + uShiftRight, topY - 4 + uShiftDown - uRenderFontSize * 1.2,
+      uLabelFrag, uPlan, uHiPx + uShiftRight, topY - 4 + uShiftDown - uRenderFontSize * 1.2,
       'end', 'auto', uRenderFontSize, uFontFamily, uLabelColor
     )
   }
@@ -471,13 +508,15 @@ export function renderAxes(ctx: PlotRenderContext): void {
   ctx.uMax = uMax
 
   // --- AXIS-1 (Left / Y) ---
+  const yLoPx = margin.t + plotH - yRange.endRatio * plotH
+  const yHiPx = margin.t + plotH - yRange.startRatio * plotH
   const subDivsY = ctx.autoSubDivsY !== null ? ctx.autoSubDivsY : smpDoc?.axisY.subDivs || 5
   const yTickValues = getAxisTicks(
     ctx.yMin,
     ctx.yMax,
     ctx.yStep,
     subDivsY,
-    ctx.yValueScale.kind === 'log',
+    ctx.yValueScale.kind,
     smpDoc?.axisY.showSubTicks !== false
   )
   const yMajorTicks = yTickValues.major
@@ -512,9 +551,10 @@ export function renderAxes(ctx: PlotRenderContext): void {
   const rightX = margin.l + plotW
   const zeroX = sx(0)
   const xLo = Math.min(ctx.xMin, ctx.xMax)
-  const xHi = Math.max(ctx.xMin, ctx.xMax)
   const axisYBaseX = isAxisMode
-    ? (xLo <= 0 && xHi >= 0 ? zeroX : xLo > 0 ? leftX : rightX)
+    ? (yRange.crossPos >= 0
+        ? leftX + (Math.min(10000, yRange.crossPos) / 10000) * plotW
+        : (ctx.xValueScale.contains(0) ? zeroX : xLo > 0 ? leftX : rightX))
     : leftX
 
   let yTickPathD = ''
@@ -523,8 +563,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
 
   if (showYTicks) {
     yMajorTicks.forEach((v) => {
-      const py = sy(v)
-      if (py >= margin.t - 0.5 && py <= margin.t + plotH + 0.5) {
+      const py = yTickPx(v)
+      if (py >= yLoPx - 0.5 && py <= yHiPx + 0.5) {
         const lXStart = yMajOut ? axisYBaseX - yMajLen : axisYBaseX
         const lXEnd = isSection ? (yMajIn ? rightX : axisYBaseX) : (yMajIn ? axisYBaseX + yMajLen : axisYBaseX)
         if (yMajIn || yMajOut) {
@@ -534,8 +574,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
 
     yMinorTicks.forEach((v) => {
-      const py = sy(v)
-      if (py >= margin.t - 0.5 && py <= margin.t + plotH + 0.5) {
+      const py = yTickPx(v)
+      if (py >= yLoPx - 0.5 && py <= yHiPx + 0.5) {
         const lXStart = yMinOut ? axisYBaseX - yMinLen : axisYBaseX
         const lXEnd = isSection ? (yMinIn ? rightX : axisYBaseX) : (yMinIn ? axisYBaseX + yMinLen : axisYBaseX)
         if (yMinIn || yMinOut) {
@@ -546,13 +586,13 @@ export function renderAxes(ctx: PlotRenderContext): void {
   }
 
   const shareZero = !!smpDoc?.mergeZeroLabels && ctx.xMin === 0 && ctx.yMin === 0 && showXLabels
-  const yPlan = planAxisLabels(smpDoc?.axisY, yMajorTicks, ctx.yMin, ctx.yMax, ctx.yValueScale.kind === 'log', shareZero)
+  const yPlan = planAxisLabels(smpDoc?.axisY, yMajorTicks, ctx.yMin, ctx.yMax, ctx.yValueScale.kind === 'log', shareZero, smpDoc?.analyzeConstants)
   if (showYLabels) {
     yMajorTicks.forEach((v) => {
       const runs = yPlan.labels.get(v)
       if (!runs) return
-      const py = sy(v)
-      if (py >= margin.t - 2 && py <= margin.t + plotH + 2) {
+      const py = yTickPx(v)
+      if (py >= yLoPx - 2 && py <= yHiPx + 2) {
         const label = createSVGElement('text')
         label.setAttribute('x', String(axisYBaseX + yShiftRight))
         label.setAttribute('y', String(py + yRenderFontSize / 2 + yShiftDown))
@@ -569,7 +609,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
     appendExponentLabel(
       yLabelFrag, yPlan, axisYBaseX + yShiftRight - planLabelWidth(yPlan, yRenderFontSize) - yRenderFontSize * 0.15,
-      topY + yRenderFontSize * 0.75 + yShiftDown, 'end', 'auto', yRenderFontSize, yFontFamily, yLabelColor
+      yLoPx + yRenderFontSize * 0.75 + yShiftDown, 'end', 'auto', yRenderFontSize, yFontFamily, yLabelColor
     )
 
     if (mergeZero) {
@@ -616,6 +656,9 @@ export function renderAxes(ctx: PlotRenderContext): void {
 
   // --- AXIS-3 (Right / R) ---
   const rSpec = smpDoc?.axisRight || smpDoc?.axisY
+  const rRange = readAxisRange(!ctx.syncWithR && smpDoc?.axisRight ? smpDoc.axisRight : smpDoc?.axisY)
+  const rLoPx = margin.t + plotH - rRange.endRatio * plotH
+  const rHiPx = margin.t + plotH - rRange.startRatio * plotH
   let rMin = ctx.rMin
   let rMax = ctx.rMax
   let subDivsR = subDivsY
@@ -624,7 +667,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
     rMax,
     ctx.yStep,
     subDivsR,
-    ctx.rValueScale.kind === 'log',
+    ctx.rValueScale.kind,
     rSpec?.showSubTicks !== false
   )
   let rMajorTicks = rTickValues.major
@@ -649,7 +692,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
       rMax,
       stepResult.increment,
       subDivsR,
-      logScale,
+      ctx.rValueScale.kind,
       smpDoc.axisRight.showSubTicks !== false
     )
     rMajorTicks = rTickValues.major
@@ -659,6 +702,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
   }
 
   const sr = ctx.rValueScale.valueToPixel
+  const rTickPx = ctx.rValueScale.tickToPixel
 
   const rFontFamily = rSpec?.fontFamily || yFontFamily
   const rRenderFontSize = ptToPx(rSpec?.fontSize || 24)
@@ -688,8 +732,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
 
   if (showRTicks) {
     rMajorTicks.forEach((v) => {
-      const py = sr(v)
-      if (py >= margin.t - 0.5 && py <= margin.t + plotH + 0.5) {
+      const py = rTickPx(v)
+      if (py >= rLoPx - 0.5 && py <= rHiPx + 0.5) {
         if (isSection && ctx.syncWithR) {
           if (rMajOut) {
             rTickPathD += `M${rightX} ${py}H${rightX + rMajLen}`
@@ -705,8 +749,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
 
     rMinorTicks.forEach((v) => {
-      const py = sr(v)
-      if (py >= margin.t - 0.5 && py <= margin.t + plotH + 0.5) {
+      const py = rTickPx(v)
+      if (py >= rLoPx - 0.5 && py <= rHiPx + 0.5) {
         if (isSection && ctx.syncWithR) {
           if (rMinOut) {
             rSubTickPathD += `M${rightX} ${py}H${rightX + rMinLen}`
@@ -722,13 +766,13 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
   }
 
-  const rPlan = planAxisLabels(rSpec, rMajorTicks, rMin, rMax, ctx.rValueScale.kind === 'log', false)
+  const rPlan = planAxisLabels(rSpec, rMajorTicks, rMin, rMax, ctx.rValueScale.kind === 'log', false, smpDoc?.analyzeConstants)
   if (showRLabels) {
     rMajorTicks.forEach((v) => {
       const runs = rPlan.labels.get(v)
       if (!runs) return
-      const py = sr(v)
-      if (py >= margin.t - 2 && py <= margin.t + plotH + 2) {
+      const py = rTickPx(v)
+      if (py >= rLoPx - 2 && py <= rHiPx + 2) {
         const label = createSVGElement('text')
         label.setAttribute('x', String(rightX + rShiftRight))
         label.setAttribute('y', String(py + rRenderFontSize / 2 + rShiftDown))
@@ -745,7 +789,7 @@ export function renderAxes(ctx: PlotRenderContext): void {
     })
     appendExponentLabel(
       rLabelFrag, rPlan, rightX + rShiftRight + planLabelWidth(rPlan, rRenderFontSize) + rRenderFontSize * 0.15,
-      topY + rRenderFontSize * 0.75 + rShiftDown, 'start', 'auto', rRenderFontSize, rFontFamily, rLabelColor
+      rLoPx + rRenderFontSize * 0.75 + rShiftDown, 'start', 'auto', rRenderFontSize, rFontFamily, rLabelColor
     )
   }
 

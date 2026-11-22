@@ -1,7 +1,28 @@
 import type { Dataset } from '../types.ts'
-import { getProcessedDataset, PLOT_MARGIN, removePlotCrossbar, setPlotCrossbar, setReadValueMode } from './plot/index.ts'
+import {
+  getPlotDatasets,
+  getPlotSmpDoc,
+  getProcessedDataset,
+  PLOT_MARGIN,
+  removePlotCrossbar,
+  setPlotCrossbar,
+  setReadValueMode,
+} from './plot/index.ts'
 import { getPlotValueScales } from './plot/smpDoc.ts'
+import { parseSmpMasks } from '../utils/smpSeriesSpec.ts'
 import { makeDraggable } from '../utils/draggable.ts'
+
+function getProcForSvg(svg: SVGSVGElement | null, dataset: Dataset): Dataset {
+  const doc = svg ? getPlotSmpDoc(svg) : undefined
+  const plotDatasets = svg ? getPlotDatasets(svg) : undefined
+  const idx = plotDatasets ? plotDatasets.indexOf(dataset) : -1
+  return getProcessedDataset(dataset, {
+    constants: doc?.analyzeConstants,
+    plotDatasets,
+    masks: parseSmpMasks(doc?.masksLines),
+    seriesIndex: idx >= 0 ? idx : dataset.seriesIndex,
+  })
+}
 
 export function formatScientific(val: number): string {
   if (isNaN(val) || !isFinite(val)) return '0.0000e+00'
@@ -19,7 +40,7 @@ export function isReadValueOpen(): boolean {
 
 export function getValidIndices(svg: SVGSVGElement | null, dataset: Dataset | null): number[] {
   if (!svg || !dataset) return []
-  const proc = getProcessedDataset(dataset)
+  const proc = getProcForSvg(svg, dataset)
   const N = proc.x.length
   if (N === 0) return []
 
@@ -90,7 +111,7 @@ function updateFromPointerCoords(clientX: number, clientY: number): void {
   const dataX = xScale.pixelToValue(clampedX)
   const dataY = yScale.pixelToValue(clampedY)
 
-  const procDs = getProcessedDataset(activeDataset)
+  const procDs = getProcForSvg(activeSvg, activeDataset)
   const validIndices = getValidIndices(activeSvg, activeDataset)
   if (validIndices.length === 0) return
 
@@ -153,7 +174,7 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
 
   const handleInputXCommit = () => {
     if (!activeDataset || !activeSvg) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const validIndices = getValidIndices(activeSvg, activeDataset)
     if (validIndices.length === 0) return
     const typedX = parseFloat(inputX?.value || '')
@@ -175,7 +196,7 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
 
   const handleInputYCommit = () => {
     if (!activeDataset || !activeSvg) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const validIndices = getValidIndices(activeSvg, activeDataset)
     if (validIndices.length === 0) return
     const typedY = parseFloat(inputY?.value || '')
@@ -201,14 +222,14 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
   const copyXBtn = overlayEl.querySelector<HTMLElement>('#rvCopyXBtn')
   copyXBtn?.addEventListener('click', () => {
     if (!activeDataset) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const rawVal = proc.x[currentIndex] ?? 0
     copyToClipboard(String(rawVal), copyXBtn)
   })
 
   overlayEl.querySelector('#rvMaxXBtn')?.addEventListener('click', () => {
     if (!activeDataset || !activeSvg) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const validIndices = getValidIndices(activeSvg, activeDataset)
     if (validIndices.length === 0) return
     let maxIdx = validIndices[0]
@@ -224,7 +245,7 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
 
   overlayEl.querySelector('#rvMinXBtn')?.addEventListener('click', () => {
     if (!activeDataset || !activeSvg) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const validIndices = getValidIndices(activeSvg, activeDataset)
     if (validIndices.length === 0) return
     let minIdx = validIndices[0]
@@ -241,14 +262,14 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
   const copyYBtn = overlayEl.querySelector<HTMLElement>('#rvCopyYBtn')
   copyYBtn?.addEventListener('click', () => {
     if (!activeDataset) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const rawVal = proc.y[currentIndex] ?? 0
     copyToClipboard(String(rawVal), copyYBtn)
   })
 
   overlayEl.querySelector('#rvMaxYBtn')?.addEventListener('click', () => {
     if (!activeDataset || !activeSvg) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const validIndices = getValidIndices(activeSvg, activeDataset)
     if (validIndices.length === 0) return
     let maxIdx = validIndices[0]
@@ -264,7 +285,7 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
 
   overlayEl.querySelector('#rvMinYBtn')?.addEventListener('click', () => {
     if (!activeDataset || !activeSvg) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     const validIndices = getValidIndices(activeSvg, activeDataset)
     if (validIndices.length === 0) return
     let minIdx = validIndices[0]
@@ -280,7 +301,7 @@ export function initReadValueDialog(overlayEl: HTMLElement): void {
 
   overlayEl.querySelector('#rvMarkBtn')?.addEventListener('click', () => {
     if (!activeDataset) return
-    const proc = getProcessedDataset(activeDataset)
+    const proc = getProcForSvg(activeSvg, activeDataset)
     if (currentIndex < 0 || currentIndex >= proc.x.length) return
     const pt = {
       x: proc.x[currentIndex],
@@ -396,7 +417,7 @@ function updateAveragesDisplay(): void {
 function updateReadValueUI(overlayEl: HTMLElement): void {
   if (!activeDataset || !activeSvg) return
 
-  const proc = getProcessedDataset(activeDataset)
+  const proc = getProcForSvg(activeSvg, activeDataset)
   const validIndices = getValidIndices(activeSvg, activeDataset)
   if (validIndices.length > 0 && !validIndices.includes(currentIndex)) {
     currentIndex = validIndices[0]

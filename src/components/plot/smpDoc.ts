@@ -1,5 +1,14 @@
 import type { Dataset, SmpAxisSpec, SmpMetadata, SmpPlotDoc } from '../../types.ts'
-import { createValueScale, niceAxisBounds, niceLogAxisBounds, resolveAxisStep, type ValueScale } from '../../utils/scale.ts'
+import {
+  axisScaleKind,
+  createValueScale,
+  isInverseScaleType,
+  niceAxisBounds,
+  niceLogAxisBounds,
+  resolveAxisStep,
+  type ValueScale,
+} from '../../utils/scale.ts'
+import { parseSmpMasks } from '../../utils/smpSeriesSpec.ts'
 import { getProcessedDataset } from './dataset.ts'
 import { getExplicitSelectedPlotSvg, getMultiSelectedSvgs, getSelectedPlotSvg } from './selection.ts'
 import { PLOT_MARGIN } from './svg.ts'
@@ -96,7 +105,15 @@ export function getPlotLimits(svg: SVGSVGElement): { xMin: number; xMax: number;
   const smpMeta = svgSmpMetaMap.get(svg)
   const baseScale = svgBaseScaleMap.get(svg)
   const rawDatasets = svgDataMap.get(svg) || []
-  const datasets = rawDatasets.map((ds) => getProcessedDataset(ds))
+  const masks = parseSmpMasks(smpDoc?.masksLines)
+  const datasets = rawDatasets.map((ds, idx) =>
+    getProcessedDataset(ds, {
+      constants: smpDoc?.analyzeConstants,
+      plotDatasets: rawDatasets,
+      masks,
+      seriesIndex: idx,
+    })
+  )
 
   let xMin = smpDoc?.axisX.min ?? smpMeta?.xMin ?? (baseScale ? baseScale.xMin : 0)
   let xMax = smpDoc?.axisX.max ?? smpMeta?.xMax ?? (baseScale ? baseScale.xMax : 10)
@@ -154,10 +171,10 @@ export function getPlotValueScales(
   const width = Number.isFinite(plotW) ? plotW : 1
   const height = Number.isFinite(plotH) ? plotH : 1
   return {
-    x: createValueScale(limits.xMin, limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, doc?.axisX.logScale ? 'log' : 'linear'),
-    y: createValueScale(limits.yMin, limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, doc?.axisY.logScale ? 'log' : 'linear'),
-    u: createValueScale(uSpec?.min ?? limits.xMin, uSpec?.max ?? limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, uSpec?.logScale ? 'log' : 'linear'),
-    r: createValueScale(rSpec?.min ?? limits.yMin, rSpec?.max ?? limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, rSpec?.logScale ? 'log' : 'linear'),
+    x: createValueScale(limits.xMin, limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, axisScaleKind(doc?.axisX.scaleType, doc?.axisX.logScale)),
+    y: createValueScale(limits.yMin, limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, axisScaleKind(doc?.axisY.scaleType, doc?.axisY.logScale)),
+    u: createValueScale(uSpec?.min ?? limits.xMin, uSpec?.max ?? limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, axisScaleKind(uSpec?.scaleType, uSpec?.logScale)),
+    r: createValueScale(rSpec?.min ?? limits.yMin, rSpec?.max ?? limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, axisScaleKind(rSpec?.scaleType, rSpec?.logScale)),
   }
 }
 
@@ -457,27 +474,58 @@ export function clearPlotScale(
     const doc = svgSmpDocMap.get(svg)
     const independentU = hasIndependentUAxis(svg)
     const independentR = hasIndependentRAxis(svg)
-    const xLog = target === 'u' ? !!doc?.axisTop?.logScale : !!doc?.axisX.logScale
-    const yLog = target === 'r' ? !!doc?.axisRight?.logScale : !!doc?.axisY.logScale
+    const xSpec = target === 'u' ? doc?.axisTop : doc?.axisX
+    const ySpec = target === 'r' ? doc?.axisRight : doc?.axisY
+    const xLog = !!xSpec?.logScale
+    const yLog = !!ySpec?.logScale
+    const xInv = isInverseScaleType(xSpec?.scaleType)
+    const yInv = isInverseScaleType(ySpec?.scaleType)
     const datasets = svgDataMap.get(svg) || []
-    const processed = datasets.map((ds) => getProcessedDataset(ds))
+    const masks = parseSmpMasks(doc?.masksLines)
+    const processed = datasets.map((ds, idx) =>
+      getProcessedDataset(ds, {
+        constants: doc?.analyzeConstants,
+        plotDatasets: datasets,
+        masks,
+        seriesIndex: idx,
+      })
+    )
+
+    const xMatches = target === 'u'
+      ? processed.filter((ds) => ds.options?.axisX === 'u')
+      : target === 'x'
+        ? processed.filter((ds) => ds.options?.axisX !== 'u')
+        : processed
+    const yMatches = target === 'r'
+      ? processed.filter((ds) => ds.options?.axisY === 'r')
+      : target === 'y'
+        ? processed.filter((ds) => ds.options?.axisY !== 'r')
+        : processed
+    const xSource = xMatches.length > 0 ? xMatches : processed
+    const ySource = yMatches.length > 0 ? yMatches : processed
 
     let xMin = Infinity
     let xMax = -Infinity
     let yMin = Infinity
     let yMax = -Infinity
 
-    for (const ds of processed) {
+    for (const ds of xSource) {
       for (let i = 0; i < ds.x.length; i++) {
         const xv = ds.x[i]
-        const yv = ds.y[i]
-        if (Number.isFinite(xv) && (!xLog || xv > 0)) {
-          if (xv < xMin) xMin = xv
-          if (xv > xMax) xMax = xv
+        if (Number.isFinite(xv) && (!xLog || xv > 0) && (!xInv || Math.abs(xv) > 1e-100)) {
+          const v = xSpec?.scaleType === 2 ? 1 / xv : xv
+          if (v < xMin) xMin = v
+          if (v > xMax) xMax = v
         }
-        if (Number.isFinite(yv) && (!yLog || yv > 0)) {
-          if (yv < yMin) yMin = yv
-          if (yv > yMax) yMax = yv
+      }
+    }
+    for (const ds of ySource) {
+      for (let i = 0; i < ds.y.length; i++) {
+        const yv = ds.y[i]
+        if (Number.isFinite(yv) && (!yLog || yv > 0) && (!yInv || Math.abs(yv) > 1e-100)) {
+          const v = ySpec?.scaleType === 2 ? 1 / yv : yv
+          if (v < yMin) yMin = v
+          if (v > yMax) yMax = v
         }
       }
     }
@@ -486,17 +534,17 @@ export function clearPlotScale(
       const currentMin = target === 'u' ? doc?.axisTop?.min : doc?.axisX.min
       const currentMax = target === 'u' ? doc?.axisTop?.max : doc?.axisX.max
       const useCurrent = xLog && Number.isFinite(currentMin) && Number.isFinite(currentMax) && currentMin! > 0 && currentMax! > 0
-      xMin = useCurrent ? currentMin! : xLog ? 0.1 : 0
+      xMin = useCurrent ? currentMin! : (xLog || xSpec?.scaleType === 4) ? 0.1 : 0
       xMax = useCurrent ? currentMax! : 10
     }
     if (yMin === Infinity || yMax === -Infinity) {
       const currentMin = target === 'r' ? doc?.axisRight?.min : doc?.axisY.min
       const currentMax = target === 'r' ? doc?.axisRight?.max : doc?.axisY.max
       const useCurrent = yLog && Number.isFinite(currentMin) && Number.isFinite(currentMax) && currentMin! > 0 && currentMax! > 0
-      yMin = useCurrent ? currentMin! : yLog ? 0.1 : 0
+      yMin = useCurrent ? currentMin! : (yLog || ySpec?.scaleType === 4) ? 0.1 : 0
       yMax = useCurrent ? currentMax! : 10
     }
-    if (yMin > 0 && !yLog) yMin = 0
+    if (yMin > 0 && !yLog && ySpec?.scaleType !== 4) yMin = 0
 
     const rawXMin = xMin
     const rawXMax = xMax

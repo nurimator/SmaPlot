@@ -1,8 +1,8 @@
 import type { Dataset, SmpPlotDoc } from '../../types.ts'
 import { parseZerosLine } from './zerosLine.ts'
-import { fitExponential, fitLinear, fitLogarithmic, fitPolynomial, fitPower } from './lsFit.ts'
+import { evaluateFitExpr, evaluatePolynomial, fitExponential, fitLinear, fitLogarithmic, fitPolynomial, fitPower } from './lsFit.ts'
 import type { LsKind } from './lsFit.ts'
-import { evaluateFitExpr } from './lsFit.ts'
+import { parseSmpMasks } from '../smpSeriesSpec.ts'
 import { fitGeneralFunction, sampleUserFunction } from './userFit.ts'
 import { interpolateSpline } from './spline.ts'
 import type { SplineMode } from './spline.ts'
@@ -21,8 +21,15 @@ function baseName(ds: Dataset): string {
   return ds.smpSeriesName || ds.name
 }
 
-function sourceCoords(ds: Dataset): { x: number[]; y: number[] } {
-  const p = getProcessedDataset(ds)
+function sourceCoords(ds: Dataset, doc: SmpPlotDoc): { x: number[]; y: number[] } {
+  const masks = parseSmpMasks(doc.masksLines)
+  const sIdx = (doc.datasets || []).indexOf(ds)
+  const p = getProcessedDataset(ds, {
+    constants: doc.analyzeConstants,
+    plotDatasets: doc.datasets,
+    masks,
+    seriesIndex: sIdx >= 0 ? sIdx : ds.seriesIndex,
+  })
   return { x: [...p.x], y: [...p.y] }
 }
 
@@ -107,16 +114,18 @@ export function applyLsFit(
 ): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   let a = 0
   let b = 0
   let expr = ''
+  let coeffs: number[] | null = null
   let fitKind = kind
   if (kind === 'poly' && polyDegree !== 1) {
     const r = fitPolynomial(x, y, polyDegree)
     a = r.a
     b = r.b
     expr = r.expr
+    coeffs = r.coeffs
     fitKind = 'poly'
   } else if (kind === 'exp') {
     const r = fitExponential(x, y)
@@ -149,7 +158,7 @@ export function applyLsFit(
   const oy: number[] = []
   for (let i = 0; i < division; i++) {
     const xv = division === 1 ? min : min + ((max - min) * i) / (division - 1)
-    const yv = evaluateFitExpr(fitKind === 'poly' ? 'linear' : fitKind, a, b, xv)
+    const yv = coeffs ? evaluatePolynomial(coeffs, xv) : evaluateFitExpr(fitKind === 'poly' ? 'linear' : fitKind, a, b, xv)
     if (!isFinite(yv)) continue
     ox.push(xv)
     oy.push(yv)
@@ -172,7 +181,7 @@ export function applyUserFit(
 ): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   const fit = fitGeneralFunction(expr, derivs, x, y, initial, activeMask)
   const { min, max } = dataRange(x)
   const info = parseZerosLine(src.smpSeriesZerosLine)
@@ -195,7 +204,7 @@ export function applySpline(
 ): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   const s = interpolateSpline(x, y, mode, division)
   const label = mode === 'cubic' ? 'spline' : mode === 'parametric' ? 'pspline' : 'pspline-closed'
   const derived = makeDerived(src, label, s.x, s.y)
@@ -215,7 +224,7 @@ export function applyGaussLorentz(
 ): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   const fit = fitGaussLorentz(kind, x, y, peaks, fitOffset, offset)
   const { min, max } = dataRange(x)
   const s = sampleGaussLorentz(kind, fit.peaks, fit.offset, min, max, division)
@@ -234,7 +243,7 @@ export function applyPeakDetect(
 ): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   const peaks = filterPeaksByThreshold(detectPeaks(x, y, maxPeaks), threshold)
   const derived = makeDerived(
     src,
@@ -255,7 +264,7 @@ export function applySmooth(
 ): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   const sy = smoothFFT(y, cutoff)
   const derived = makeDerived(src, 'smooth', [...x], sy)
   doc.datasets = [...(doc.datasets || []), derived]
@@ -270,7 +279,7 @@ export function applyMaxMin(
 ): string | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { x, y } = sourceCoords(src)
+  const { x, y } = sourceCoords(src, doc)
   const p = which === 'max' ? findMaximum(x, y) : findMinimum(x, y)
   if (!p) return null
   doc.analyzeLastAction = `ext:${which}`
@@ -280,7 +289,7 @@ export function applyMaxMin(
 export function applyFft(doc: SmpPlotDoc, srcName: string): Dataset | null {
   const src = findSourceDataset(doc, srcName)
   if (!src) return null
-  const { y } = sourceCoords(src)
+  const { y } = sourceCoords(src, doc)
   const { freq, mag } = fftOfSignal(y)
   const derived = makeDerived(src, 'fft', freq, mag)
   doc.datasets = [...(doc.datasets || []), derived]

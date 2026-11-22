@@ -68,6 +68,66 @@ function group(children: SVGElement[]): SVGElement {
   return g
 }
 
+// hatch patterns
+const HATCH_PATHS: Record<string, string> = {
+  hatch1: 'M 0 3 H 6',
+  hatch2: 'M 3 0 V 6',
+  hatch3: 'M 0 0 L 6 6 M -1 5 L 1 7 M 5 -1 L 7 1',
+  hatch4: 'M 0 6 L 6 0 M -1 1 L 1 -1 M 5 7 L 7 5',
+  hatch5: 'M 0 3 H 6 M 3 0 V 6',
+  hatch6: 'M 0 0 L 6 6 M 0 6 L 6 0',
+}
+
+let hatchSvgSeq = 0
+const hatchSvgIds = new WeakMap<SVGSVGElement, number>()
+
+function getHatchSvgKey(svg: SVGSVGElement): number {
+  let id = hatchSvgIds.get(svg)
+  if (id === undefined) {
+    id = ++hatchSvgSeq
+    hatchSvgIds.set(svg, id)
+  }
+  return id
+}
+
+export function ensureHatchPattern(svg: SVGSVGElement, brush: string, color: string): string {
+  const pathD = HATCH_PATHS[brush]
+  if (!pathD) return color
+  const safeColor = color.replace(/[^a-zA-Z0-9]/g, '') || '000000'
+  const id = `smp-hatch-p${getHatchSvgKey(svg)}-${brush}-${safeColor}`
+  let defs = svg.querySelector('defs')
+  if (!defs) {
+    defs = createSVGElement('defs')
+    svg.insertBefore(defs, svg.firstChild)
+  }
+  if (!defs.querySelector(`#${id}`)) {
+    const pat = createSVGElement('pattern')
+    pat.setAttribute('id', id)
+    pat.setAttribute('patternUnits', 'userSpaceOnUse')
+    pat.setAttribute('width', '6')
+    pat.setAttribute('height', '6')
+    const p = createSVGElement('path')
+    p.setAttribute('d', pathD)
+    p.setAttribute('stroke', color)
+    p.setAttribute('stroke-width', '1')
+    p.setAttribute('fill', 'none')
+    pat.appendChild(p)
+    defs.appendChild(pat)
+  }
+  return `url(#${id})`
+}
+
+export function resolveBrushFill(
+  svg: SVGSVGElement | null,
+  brush: string | undefined,
+  paintColor: string
+): string {
+  if (brush === 'empty') return 'none'
+  if (brush === 'white') return '#ffffff'
+  if (svg && brush && HATCH_PATHS[brush]) return ensureHatchPattern(svg, brush, paintColor)
+  return paintColor
+}
+
 export function createSeriesSymbol(
   plotType: string,
   cx: number,

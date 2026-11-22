@@ -21,6 +21,8 @@ import {
   parseCurveParams,
 } from '../utils/analyze/curveParams.ts'
 import type { CurveParams } from '../utils/analyze/curveParams.ts'
+import { parseSeriesCountLine, parseSeriesShowFlag, withSeriesOutrange } from '../utils/smpSeriesSpec.ts'
+import { pushUndoState } from '../utils/undoManager.ts'
 import { createSeriesIconFromOpts } from './plot/symbols.ts'
 
 let currentActiveDataset: Dataset | undefined
@@ -58,9 +60,24 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
 
   const xColSelect = overlayEl.querySelector<HTMLSelectElement>('#propXColumn')
   const yColSelect = overlayEl.querySelector<HTMLSelectElement>('#propYColumn')
+  const axisXSelect = overlayEl.querySelector<HTMLSelectElement>('#propAxisX')
+  const axisYSelect = overlayEl.querySelector<HTMLSelectElement>('#propAxisY')
+  const barOriginInput = overlayEl.querySelector<HTMLInputElement>('#propBarOrigin')
 
-  const applyVisualOptions = () => {
+  const readErrorBarRadio = (name: string): number => {
+    const val = overlayEl.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value
+    if (val === 'plus_plus') return 1
+    if (val === 'plus_minus') return 2
+    return 0
+  }
+
+  const applyVisualOptions = (recordUndo = false) => {
+    if (recordUndo) pushUndoState()
+    const parsedOrigin = parseFloat(barOriginInput?.value || '0')
+    const parsedXCol = parseInt(xColSelect?.value ?? '1', 10)
+    const parsedYCol = parseInt(yColSelect?.value ?? '2', 10)
     const opts: PlotVisualOptions = {
+      ...(currentActiveDataset?.options || {}),
       show: fileShow?.checked,
       lineStyle: fileLineStyle?.value,
       plotType: plotType?.value,
@@ -76,8 +93,13 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
       xExpr: xTransExpr?.value,
       yTransCheck: yTransCheck?.checked,
       yExpr: yTransExpr?.value,
-      xColumn: parseInt(xColSelect?.value || '1', 10),
-      yColumn: parseInt(yColSelect?.value || '2', 10),
+      xColumn: Number.isFinite(parsedXCol) ? parsedXCol : 1,
+      yColumn: Number.isFinite(parsedYCol) ? parsedYCol : 2,
+      errorBarX: readErrorBarRadio('errorBarX'),
+      errorBarY: readErrorBarRadio('errorBarY'),
+      axisX: axisXSelect?.value === 'u' ? 'u' : 'x',
+      axisY: axisYSelect?.value === 'r' ? 'r' : 'y',
+      barOrigin: Number.isFinite(parsedOrigin) ? parsedOrigin : 0,
     }
 
     if (currentActiveDataset) {
@@ -96,7 +118,7 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   closeBtn?.addEventListener('click', hide)
   cancelBtn?.addEventListener('click', hide)
   applyBtn?.addEventListener('click', () => {
-    applyVisualOptions()
+    applyVisualOptions(true)
     hide()
   })
 
@@ -138,28 +160,34 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
     r.addEventListener('change', () => applyCurveForm(overlayEl))
   })
 
-  fileShow?.addEventListener('change', applyVisualOptions)
-  fileLineStyle?.addEventListener('change', applyVisualOptions)
-  plotType?.addEventListener('change', applyVisualOptions)
-  lineType?.addEventListener('change', applyVisualOptions)
+  fileShow?.addEventListener('change', () => applyVisualOptions())
+  fileLineStyle?.addEventListener('change', () => applyVisualOptions())
+  plotType?.addEventListener('change', () => applyVisualOptions())
+  lineType?.addEventListener('change', () => applyVisualOptions())
 
-  dotColor?.addEventListener('input', applyVisualOptions)
-  paintColor?.addEventListener('input', applyVisualOptions)
-  lineColor?.addEventListener('input', applyVisualOptions)
+  dotColor?.addEventListener('input', () => applyVisualOptions())
+  paintColor?.addEventListener('input', () => applyVisualOptions())
+  lineColor?.addEventListener('input', () => applyVisualOptions())
 
-  sizeInput?.addEventListener('input', applyVisualOptions)
-  widthInput?.addEventListener('input', applyVisualOptions)
-  pitchInput?.addEventListener('input', applyVisualOptions)
+  sizeInput?.addEventListener('input', () => applyVisualOptions())
+  widthInput?.addEventListener('input', () => applyVisualOptions())
+  pitchInput?.addEventListener('input', () => applyVisualOptions())
 
-  brushSelect?.addEventListener('change', applyVisualOptions)
+  brushSelect?.addEventListener('change', () => applyVisualOptions())
 
-  xTransCheck?.addEventListener('change', applyVisualOptions)
-  xTransExpr?.addEventListener('input', applyVisualOptions)
-  yTransCheck?.addEventListener('change', applyVisualOptions)
-  yTransExpr?.addEventListener('input', applyVisualOptions)
+  xTransCheck?.addEventListener('change', () => applyVisualOptions())
+  xTransExpr?.addEventListener('input', () => applyVisualOptions())
+  yTransCheck?.addEventListener('change', () => applyVisualOptions())
+  yTransExpr?.addEventListener('input', () => applyVisualOptions())
 
-  xColSelect?.addEventListener('change', applyVisualOptions)
-  yColSelect?.addEventListener('change', applyVisualOptions)
+  xColSelect?.addEventListener('change', () => applyVisualOptions())
+  yColSelect?.addEventListener('change', () => applyVisualOptions())
+  axisXSelect?.addEventListener('change', () => applyVisualOptions())
+  axisYSelect?.addEventListener('change', () => applyVisualOptions())
+  barOriginInput?.addEventListener('input', () => applyVisualOptions())
+  overlayEl.querySelectorAll<HTMLInputElement>('input[name="errorBarX"], input[name="errorBarY"]').forEach((r) => {
+    r.addEventListener('change', () => applyVisualOptions())
+  })
 
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -213,11 +241,14 @@ function readCurveForm(overlayEl: HTMLElement): CurveParams {
     return isNaN(v) ? fallback : v
   }
   const division = Math.max(1, Math.min(4999, Math.round(num(divEl, 100))))
+  const base = parseCurveParams(
+    currentActiveDataset?.smpSeriesZerosLine,
+    currentActiveDataset?.smpSeriesFixed5,
+    currentActiveDataset?.smpSeriesStyleLine
+  )
   return {
+    ...base,
     count: division + 1,
-    analyzeType: currentActiveDataset
-      ? parseCurveParams(currentActiveDataset.smpSeriesZerosLine, currentActiveDataset.smpSeriesFixed5).analyzeType
-      : 0,
     increment: incrEl ? parseInt(incrEl.value, 10) || 0 : 0,
     from: num(fromEl, 0),
     to: num(toEl, 10),
@@ -230,7 +261,7 @@ function readCurveForm(overlayEl: HTMLElement): CurveParams {
 }
 
 function populateCurveForm(overlayEl: HTMLElement, dataset?: Dataset): void {
-  const cp = parseCurveParams(dataset?.smpSeriesZerosLine, dataset?.smpSeriesFixed5)
+  const cp = parseCurveParams(dataset?.smpSeriesZerosLine, dataset?.smpSeriesFixed5, dataset?.smpSeriesStyleLine)
   const set = (sel: string, value: string): void => {
     const el = overlayEl.querySelector<HTMLInputElement>(sel)
     if (el) el.value = value
@@ -251,8 +282,9 @@ function populateCurveForm(overlayEl: HTMLElement, dataset?: Dataset): void {
   })
   const modelEl = overlayEl.querySelector<HTMLElement>('#propCurveModel')
   if (modelEl) {
-    let label = analyzeTypeName(cp.analyzeType)
-    if (cp.analyzeType === 6 && dataset?.smpUserFunction) {
+    const countKind = parseSeriesCountLine(dataset?.smpSeriesCountLine)?.kind
+    let label = analyzeTypeName(cp.analyzeType, countKind)
+    if ((countKind === 7 || cp.analyzeType === 6) && dataset?.smpUserFunction) {
       label += `: ${dataset.smpUserFunction.expr}`
     }
     modelEl.textContent = label
@@ -269,8 +301,10 @@ function applyCurveForm(overlayEl: HTMLElement): void {
   if (!currentActiveDataset) return
   const cp = readCurveForm(overlayEl)
   const hadExtra = fixed5HasExtra(currentActiveDataset.smpSeriesFixed5)
+  const show = currentActiveDataset.options?.show ?? parseSeriesShowFlag(currentActiveDataset.smpSeriesFixed5)
   currentActiveDataset.smpSeriesZerosLine = buildZerosLine(cp)
-  currentActiveDataset.smpSeriesFixed5 = buildFixed5(cp, hadExtra)
+  currentActiveDataset.smpSeriesFixed5 = buildFixed5(cp, hadExtra, show)
+  currentActiveDataset.smpSeriesStyleLine = withSeriesOutrange(currentActiveDataset.smpSeriesStyleLine, cp.outrange)
   const svg = currentTargetSvg || getSelectedPlotSvg()
   if (svg) updatePlotVisual(svg)
 }
@@ -371,8 +405,8 @@ function renderDatasetPreview(overlayEl: HTMLElement, dataset?: Dataset): void {
     const currentX = xColSelect.value
     const currentY = yColSelect.value
 
-    xColSelect.innerHTML = ''
-    yColSelect.innerHTML = ''
+    xColSelect.innerHTML = '<option value="0">Numbering</option>'
+    yColSelect.innerHTML = '<option value="0">Numbering</option>'
 
     for (let i = 1; i <= maxCols; i++) {
       const optX = document.createElement('option')
@@ -386,8 +420,10 @@ function renderDatasetPreview(overlayEl: HTMLElement, dataset?: Dataset): void {
       yColSelect.appendChild(optY)
     }
 
-    xColSelect.value = parseInt(currentX, 10) <= maxCols ? currentX : '1'
-    yColSelect.value = parseInt(currentY, 10) <= maxCols ? currentY : (maxCols >= 2 ? '2' : '1')
+    const parsedX = parseInt(currentX, 10)
+    const parsedY = parseInt(currentY, 10)
+    xColSelect.value = Number.isFinite(parsedX) && parsedX >= 0 && parsedX <= maxCols ? String(parsedX) : '1'
+    yColSelect.value = Number.isFinite(parsedY) && parsedY >= 0 && parsedY <= maxCols ? String(parsedY) : (maxCols >= 2 ? '2' : '1')
   }
 }
 
@@ -441,6 +477,9 @@ export function showPropertyDialog(
 
     const xColSelect = overlayEl.querySelector<HTMLSelectElement>('#propXColumn')
     const yColSelect = overlayEl.querySelector<HTMLSelectElement>('#propYColumn')
+    const axisXSelect = overlayEl.querySelector<HTMLSelectElement>('#propAxisX')
+    const axisYSelect = overlayEl.querySelector<HTMLSelectElement>('#propAxisY')
+    const barOriginInput = overlayEl.querySelector<HTMLInputElement>('#propBarOrigin')
 
     if (fileShow) fileShow.checked = existingOpts.show !== false
     if (fileLineStyle) fileLineStyle.value = existingOpts.lineStyle || 'solid'
@@ -462,8 +501,21 @@ export function showPropertyDialog(
     if (yTransCheck) yTransCheck.checked = !!existingOpts.yTransCheck
     if (yTransExpr) yTransExpr.value = existingOpts.yExpr || 'y'
 
-    if (xColSelect) xColSelect.value = String(existingOpts.xColumn || 1)
-    if (yColSelect) yColSelect.value = String(existingOpts.yColumn || 2)
+    if (xColSelect) xColSelect.value = String(existingOpts.xColumn ?? 1)
+    if (yColSelect) yColSelect.value = String(existingOpts.yColumn ?? 2)
+    if (axisXSelect) axisXSelect.value = existingOpts.axisX === 'u' ? 'u' : 'x'
+    if (axisYSelect) axisYSelect.value = existingOpts.axisY === 'r' ? 'r' : 'y'
+    const cp = parseCurveParams(dataset.smpSeriesZerosLine, dataset.smpSeriesFixed5, dataset.smpSeriesStyleLine)
+    if (barOriginInput) barOriginInput.value = String(existingOpts.barOrigin ?? cp.barOrigin ?? 0)
+    const setErrRadio = (name: string, mode: number) => {
+      const targetVal = mode === 1 ? 'plus_plus' : mode === 2 ? 'plus_minus' : 'none'
+      overlayEl.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+        r.checked = r.value === targetVal
+      })
+    }
+    const countSpec = parseSeriesCountLine(dataset.smpSeriesCountLine)
+    setErrRadio('errorBarX', existingOpts.errorBarX ?? countSpec?.errorBarX ?? 0)
+    setErrRadio('errorBarY', existingOpts.errorBarY ?? countSpec?.errorBarY ?? 0)
 
     populateCurveForm(overlayEl, dataset)
   } else {

@@ -399,12 +399,14 @@
                   <div class="col-field-group">
                     <label class="title-field-label">X(U) Column</label>
                     <select id="propXColumn" class="form-select full-width">
+                      <option value="0">Numbering</option>
                       <option value="1" selected>Col 1</option>
                       <option value="2">Col 2</option>
                       <option value="3">Col 3</option>
                       <option value="4">Col 4</option>
                     </select>
                     <div class="vertical-radio-group">
+                      <label class="radio-label"><input type="radio" name="errorBarX" value="none" checked /> None</label>
                       <label class="radio-label"><input type="radio" name="errorBarX" value="plus_plus" /> Error Bar (+,+)</label>
                       <label class="radio-label"><input type="radio" name="errorBarX" value="plus_minus" /> Error Bar (+/-)</label>
                     </div>
@@ -414,12 +416,14 @@
                   <div class="col-field-group">
                     <label class="title-field-label">Y(R) Column</label>
                     <select id="propYColumn" class="form-select full-width">
+                      <option value="0">Numbering</option>
                       <option value="1">Col 1</option>
                       <option value="2" selected>Col 2</option>
                       <option value="3">Col 3</option>
                       <option value="4">Col 4</option>
                     </select>
                     <div class="vertical-radio-group">
+                      <label class="radio-label"><input type="radio" name="errorBarY" value="none" checked /> None</label>
                       <label class="radio-label"><input type="radio" name="errorBarY" value="plus_plus" /> Error Bar (+,+)</label>
                       <label class="radio-label"><input type="radio" name="errorBarY" value="plus_minus" /> Error Bar (+/-)</label>
                     </div>
@@ -591,7 +595,27 @@
               <!-- Tab: more... -->
               <div class="tab-content" id="tab-more">
                 <div class="more-options-grid">
-                  <div class="form-group">
+                  <div class="prop-grid-2col">
+                    <div class="form-field-stacked">
+                      <label class="title-field-label" for="propAxisX">X Axis</label>
+                      <select id="propAxisX" class="form-select full-width">
+                        <option value="x" selected>X (Bottom)</option>
+                        <option value="u">U (Top)</option>
+                      </select>
+                    </div>
+                    <div class="form-field-stacked">
+                      <label class="title-field-label" for="propAxisY">Y Axis</label>
+                      <select id="propAxisY" class="form-select full-width">
+                        <option value="y" selected>Y (Left)</option>
+                        <option value="r">R (Right)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-field-stacked" style="margin-top: 8px;">
+                    <label class="title-field-label" for="propBarOrigin">Bar origin (vbar / hbar / face)</label>
+                    <input type="number" id="propBarOrigin" value="0" step="any" class="form-input-num full-width" />
+                  </div>
+                  <div class="form-group" style="margin-top: 8px;">
                     <label><input type="checkbox" id="propSmoothing" /> Apply Data Smoothing (Savitzky-Golay)</label>
                   </div>
                   <div class="form-group">
@@ -1491,7 +1515,7 @@
             </div>
             <div style="display: flex; gap: 8px; margin-bottom: 8px;">
               <label class="title-field-label">Degree:</label>
-              <input type="number" id="analyzePolyDegree" value="1" min="1" max="6" class="form-input-num" style="width: 80px;" />
+              <input type="number" id="analyzePolyDegree" value="1" min="0" max="9" class="form-input-num" style="width: 80px;" />
               <label class="title-field-label">Division:</label>
               <input type="number" id="analyzeFitDivision" value="101" min="2" max="2000" class="form-input-num" style="width: 80px;" />
             </div>

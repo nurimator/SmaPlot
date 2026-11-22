@@ -18,6 +18,17 @@ export interface PlotVisualOptions {
   yColumn?: number
   axisX?: 'x' | 'u'
   axisY?: 'y' | 'r'
+  errorBarX?: number
+  errorBarY?: number
+  barOrigin?: number
+}
+
+export interface SmpMaskRegion {
+  seriesIndex: number
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
 }
 
 export interface SmpUserFunction {
@@ -170,6 +181,8 @@ export interface SmpAxisSpec {
   rawMinorTickPad?: string
   charset?: number
   labelColorCode?: string
+  hasLabelFormula?: boolean
+  labelFormula?: string
 }
 
 export interface SmpLineAnnotation {

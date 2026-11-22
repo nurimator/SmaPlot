@@ -202,7 +202,7 @@ function applyCurrentTab(overlay: HTMLElement): void {
   }
   if (currentTab === 'fit') {
     const model = q<HTMLSelectElement>(overlay, '#analyzeFitModel')?.value || 'linear'
-    const degree = Math.max(1, Math.min(6, Math.round(numVal(q<HTMLInputElement>(overlay, '#analyzePolyDegree'), 1))))
+    const degree = Math.max(0, Math.min(9, Math.round(numVal(q<HTMLInputElement>(overlay, '#analyzePolyDegree'), 1))))
     const division = Math.max(2, Math.min(2000, Math.round(numVal(q<HTMLInputElement>(overlay, '#analyzeFitDivision'), 101))))
     const res = runLsFit(currentSvg, srcName, model as LsKind, degree, division)
     setStatus(overlay, res ? `Applied ${model} fit → ${res.name}` : 'Fit failed (need ≥2 valid points).')

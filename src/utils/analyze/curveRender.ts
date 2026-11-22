@@ -1,12 +1,19 @@
 import type { Dataset } from '../../types.ts'
 import { getProcessedDataset } from '../../components/plot/dataset.ts'
+import type { DatasetProcessContext } from '../../components/plot/dataset.ts'
+import { parseSeriesCountLine } from '../smpSeriesSpec.ts'
 import {
   curveLineToName,
   isKnownCurveLine,
   parseCurveParams,
 } from './curveParams.ts'
-import { fitExponential, fitLinear, fitLogarithmic, fitPolynomial, fitPower } from './lsFit.ts'
-import { fitGeneralFunction, inferUserFunctionActiveMask, sampleUserFunction } from './userFit.ts'
+import { evaluatePolynomial, fitExponential, fitLinear, fitLogarithmic, fitPolynomial, fitPower } from './lsFit.ts'
+import {
+  fitGeneralFunction,
+  inferUserFunctionActiveMask,
+  parseUserFunctionInitials,
+  sampleUserFunction,
+} from './userFit.ts'
 import { cubicSpline } from './spline.ts'
 import { isMissingValue } from './types.ts'
 
@@ -18,7 +25,7 @@ export interface CurveDrawStyle {
 }
 
 export function getCurveDrawStyle(ds: Dataset): CurveDrawStyle {
-  const cp = parseCurveParams(ds.smpSeriesZerosLine, ds.smpSeriesFixed5)
+  const cp = parseCurveParams(ds.smpSeriesZerosLine, ds.smpSeriesFixed5, ds.smpSeriesStyleLine)
   const bgr = cp.colorBgr
   const r = bgr & 0xff
   const g = (bgr >> 8) & 0xff
@@ -36,8 +43,12 @@ export function shouldDrawCurve(ds: Dataset): boolean {
   if (!ds) return false
   if (ds.derivedKind) return false
   if (ds.options && ds.options.show === false) return false
-  const cp = parseCurveParams(ds.smpSeriesZerosLine, ds.smpSeriesFixed5)
+  const cp = parseCurveParams(ds.smpSeriesZerosLine, ds.smpSeriesFixed5, ds.smpSeriesStyleLine)
   if (!isKnownCurveLine(cp.line)) return false
+  const countKind = parseSeriesCountLine(ds.smpSeriesCountLine)?.kind ?? 0
+  if (countKind === 1 || countKind === 2 || countKind === 4 || countKind === 5 || countKind === 6 || countKind === 7) {
+    return true
+  }
   if (cp.analyzeType !== 0) return true
   const mainLine = ds.options?.lineType || 'solid'
   return mainLine === 'no_line' || mainLine === 'none'
@@ -91,11 +102,15 @@ function samplePositions(from: number, to: number, count: number, increment: num
   return out
 }
 
-export function computeCurvePoints(ds: Dataset): { x: number[]; y: number[] } | null {
-  const key = curveFingerprint(ds)
+export function computeCurvePoints(
+  ds: Dataset,
+  ctx?: DatasetProcessContext,
+  yLogScale = false
+): { x: number[]; y: number[] } | null {
+  const key = curveFingerprint(ds, ctx, yLogScale)
   const hit = curvePointCache.get(curveCacheId(ds))
   if (hit && hit.key === key) return hit.result
-  const result = computeCurvePointsUncached(ds)
+  const result = computeCurvePointsUncached(ds, ctx, yLogScale)
   curvePointCache.set(curveCacheId(ds), { key, result })
   if (curvePointCache.size > CURVE_CACHE_LIMIT) {
     const oldest = curvePointCache.keys().next()
@@ -111,7 +126,7 @@ function curveCacheId(ds: Dataset): string {
   return `${ds.seriesId || ds.smpSeriesName || ds.name}::${ds.dataId || ds.filePath || ds.fileName || ''}`
 }
 
-function curveFingerprint(ds: Dataset): string {
+function curveFingerprint(ds: Dataset, ctx?: DatasetProcessContext, yLogScale = false): string {
   const n = Math.min(ds.x.length, ds.y.length)
   let sum = 0
   for (let i = 0; i < n; i += 97) {
@@ -121,19 +136,67 @@ function curveFingerprint(ds: Dataset): string {
   }
   const uf = ds.smpUserFunction
   const options = ds.options || {}
+  const constKey = ctx?.constants ? ctx.constants.join(',') : ''
+  const maskKey = ctx?.masks
+    ? ctx.masks.map((m) => `${m.seriesIndex}:${m.xMin}:${m.xMax}:${m.yMin}:${m.yMax}`).join(';')
+    : ''
   return [
+    ds.smpSeriesCountLine || '', ds.smpSeriesStyleLine || '',
     ds.smpSeriesZerosLine || '', ds.smpSeriesFixed5 || '', ds.smpExprFlag || '',
     n, ds.x[0] ?? '', ds.x[n - 1] ?? '', ds.y[0] ?? '', ds.y[n - 1] ?? '',
     sum.toPrecision(8), uf?.flagsLine || '', uf?.expr || '', (uf?.derivs || []).join(';'),
     options.xColumn || 1, options.yColumn || 2,
     options.xTransCheck ? 1 : 0, options.xExpr || '',
     options.yTransCheck ? 1 : 0, options.yExpr || '',
+    constKey, maskKey, yLogScale ? 1 : 0,
   ].join('|')
 }
 
-function computeCurvePointsUncached(ds: Dataset): { x: number[]; y: number[] } | null {
-  const cp = parseCurveParams(ds.smpSeriesZerosLine, ds.smpSeriesFixed5)
-  const proc = getProcessedDataset(ds)
+function computeSplinePoints(fx: number[], fy: number[], count: number, yLogScale: boolean): { x: number[]; y: number[] } | null {
+  if (yLogScale) {
+    const lx: number[] = []
+    const ly: number[] = []
+    for (let i = 0; i < fx.length; i++) {
+      if (fy[i] > 0) {
+        lx.push(fx[i])
+        ly.push(Math.log10(fy[i]))
+      }
+    }
+    if (lx.length < 2) return null
+    const s = cubicSpline(lx, ly, count)
+    return s.x.length > 0 ? { x: s.x, y: s.y.map((v) => Math.pow(10, v)) } : null
+  }
+  const s = cubicSpline(fx, fy, count)
+  return s.x.length > 0 ? s : null
+}
+
+function fitAndSampleUserFunction(
+  ds: Dataset,
+  from: number,
+  to: number,
+  count: number,
+  fx: number[],
+  fy: number[],
+  ctx?: DatasetProcessContext
+): { x: number[]; y: number[] } | null {
+  const uf = ds.smpUserFunction
+  const expr = uf?.expr || 'a*exp(b*x)'
+  const derivs = uf?.derivs || []
+  const initial = parseUserFunctionInitials(uf?.flagsLine, ctx?.constants)
+  const activeMask = inferUserFunctionActiveMask(expr, uf?.flagsLine, derivs)
+  const fit = fitGeneralFunction(expr, derivs, fx, fy, initial, activeMask)
+  if (!isFinite(fit.rmse)) return null
+  return sampleUserFunction(expr, fit.constants, Math.min(from, to), Math.max(from, to), count)
+}
+
+function computeCurvePointsUncached(
+  ds: Dataset,
+  ctx?: DatasetProcessContext,
+  yLogScale = false
+): { x: number[]; y: number[] } | null {
+  const cp = parseCurveParams(ds.smpSeriesZerosLine, ds.smpSeriesFixed5, ds.smpSeriesStyleLine)
+  const countKind = parseSeriesCountLine(ds.smpSeriesCountLine)?.kind ?? 0
+  const proc = getProcessedDataset(ds, ctx)
   const n = Math.min(proc.x.length, proc.y.length)
   const xs: number[] = []
   const ys: number[] = []
@@ -146,6 +209,33 @@ function computeCurvePointsUncached(ds: Dataset): { x: number[]; y: number[] } |
   const { fx, fy } = inRangePoints(xs, ys, cp.from, cp.to, cp.outrange)
   if (fx.length < 2) return null
   const pos = samplePositions(cp.from, cp.to, cp.count, cp.increment)
+
+  if (countKind === 1) {
+    const fixed = cp.fixedPoint ? { x: cp.fixedX ?? 0, y: cp.fixedY ?? 0 } : undefined
+    const r = fitPolynomial(fx, fy, cp.analyzeType, fixed)
+    return { x: pos, y: pos.map((v) => evaluatePolynomial(r.coeffs, v)) }
+  }
+  if (countKind === 2) {
+    return computeSplinePoints(fx, fy, cp.count, yLogScale)
+  }
+  if (countKind === 4) {
+    const r = fitExponential(fx, fy)
+    if (!isFinite(r.a)) return null
+    return { x: pos, y: pos.map((v) => r.a * Math.exp(r.b * v)) }
+  }
+  if (countKind === 5) {
+    const r = fitLogarithmic(fx, fy)
+    if (!isFinite(r.a)) return null
+    return { x: pos, y: pos.map((v) => (v <= 0 ? NaN : r.a + r.b * Math.log(v))) }
+  }
+  if (countKind === 6) {
+    const r = fitPower(fx, fy)
+    if (!isFinite(r.a)) return null
+    return { x: pos, y: pos.map((v) => (v <= 0 ? NaN : r.a * Math.pow(v, r.b))) }
+  }
+  if (countKind === 7) {
+    return fitAndSampleUserFunction(ds, cp.from, cp.to, cp.count, fx, fy, ctx)
+  }
 
   switch (cp.analyzeType) {
     case 1: {
@@ -165,30 +255,17 @@ function computeCurvePointsUncached(ds: Dataset): { x: number[]; y: number[] } |
     }
     case 4: {
       const r = fitPolynomial(fx, fy, 4)
-      const coeffs = r.coeffs.length > 0 ? r.coeffs : [r.b, r.a, 0, 0, 0]
-      return {
-        x: pos,
-        y: pos.map((v) => coeffs.reduceRight((s, c) => s * v + c, 0)),
-      }
+      return { x: pos, y: pos.map((v) => evaluatePolynomial(r.coeffs, v)) }
     }
     case 5: {
       const r = fitLinear(fx, fy)
       return { x: pos, y: pos.map((v) => r.a * v + r.b) }
     }
     case 6: {
-      const uf = ds.smpUserFunction
-      const expr = uf?.expr || 'a*exp(b*x)'
-      const derivs = uf?.derivs || []
-      const initial = [1, 1, 0, 0, 0, 0, 0, 0, 0]
-      const activeMask = inferUserFunctionActiveMask(expr, uf?.flagsLine)
-      const fit = fitGeneralFunction(expr, derivs, fx, fy, initial, activeMask)
-      if (!isFinite(fit.rmse)) return null
-      return sampleUserFunction(expr, fit.constants, Math.min(cp.from, cp.to), Math.max(cp.from, cp.to), cp.count)
+      return fitAndSampleUserFunction(ds, cp.from, cp.to, cp.count, fx, fy, ctx)
     }
     default: {
-      const s = cubicSpline(fx, fy, cp.count)
-      if (s.x.length === 0) return null
-      return s
+      return computeSplinePoints(fx, fy, cp.count, yLogScale)
     }
   }
 }

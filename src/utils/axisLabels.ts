@@ -35,6 +35,31 @@ const LOG_MAJOR_MANTISSAS: Record<number, number[]> = {
   10: [1],
 }
 
+export interface AxisRangeSpec {
+  limited: boolean
+  startRatio: number
+  endRatio: number
+  crossPos: number
+}
+
+// range and cross position
+export function readAxisRange(spec: SmpAxisSpec | undefined): AxisRangeSpec {
+  const tail = (spec?.rawFixedTail || '').trim().split(/\s+/).filter(Boolean)
+  if (tail.length < 4) return { limited: false, startRatio: 0, endRatio: 1, crossPos: -1 }
+  const limited = parseInt(tail[0], 10) !== 0
+  const startRaw = parseInt(tail[1], 10)
+  const endRaw = parseInt(tail[2], 10)
+  const crossPos = parseInt(tail[3], 10)
+  const startRatio = Number.isFinite(startRaw) ? Math.max(0, Math.min(1, startRaw / 10000)) : 0
+  const endRatio = Number.isFinite(endRaw) ? Math.max(0, Math.min(1, endRaw / 10000)) : 1
+  return {
+    limited,
+    startRatio: limited ? Math.min(startRatio, endRatio) : 0,
+    endRatio: limited ? Math.max(startRatio, endRatio) : 1,
+    crossPos: Number.isFinite(crossPos) ? crossPos : -1,
+  }
+}
+
 // format
 export function readAxisLabelFormat(spec: SmpAxisSpec | undefined): AxisLabelFormat {
   const tail = (spec?.rawFixedTail || '').trim().split(/\s+/).filter(Boolean)

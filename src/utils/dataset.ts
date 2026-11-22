@@ -1,6 +1,6 @@
 import type { Dataset } from '../types.ts'
-import { compileMathExpr } from './mathExpr.ts'
-import type { MathVar } from './mathExpr.ts'
+import { compileMathExpr, compileSeriesMathExpr } from './mathExpr.ts'
+import type { MathEvalContext, MathVar } from './mathExpr.ts'
 
 export async function loadDataset(path: string): Promise<Dataset> {
   const res = await fetch(path)
@@ -13,12 +13,19 @@ export async function loadDataset(path: string): Promise<Dataset> {
 const MISSING_CELL = '='
 const SKIP_CELL = '|'
 
-export function splitDataFields(line: string): string[] {
+export function isCommentDataRow(line: string): boolean {
+  const trimmed = line.trim()
+  return trimmed.startsWith('#') || trimmed.startsWith('%')
+}
+
+export function splitDataFields(line: string, tabAsSpace = false): string[] {
   const trimmed = line.trim()
   if (!trimmed) return []
   const cells: string[] = []
-  for (const field of trimmed.split(/[,\t]/)) {
-    cells.push(...field.trim().split(/ +/))
+  const strictSep = tabAsSpace ? /,/ : /[,\t]/
+  const collapseSep = tabAsSpace ? /[ \t]+/ : / +/
+  for (const field of trimmed.split(strictSep)) {
+    cells.push(...field.trim().split(collapseSep))
   }
   return cells
 }
@@ -33,9 +40,9 @@ function cellNumber(cell: string): number {
 
 export type DataCellPair = { x: number; y: number } | null
 
-export function readDataCellPair(cells: string[], xIdx: number, yIdx: number): DataCellPair {
-  const cx = cells[xIdx]
-  const cy = cells[yIdx]
+export function readDataCellPair(cells: string[], xIdx: number, yIdx: number, rowNumber = 0): DataCellPair {
+  const cx = xIdx < 0 ? String(rowNumber) : cells[xIdx]
+  const cy = yIdx < 0 ? String(rowNumber) : cells[yIdx]
   if (cx === undefined || cy === undefined) return null
   if (cx === SKIP_CELL || cy === SKIP_CELL) return null
   const vx = cellNumber(cx)
@@ -49,16 +56,85 @@ export function readDataCellPair(cells: string[], xIdx: number, yIdx: number): D
   return null
 }
 
-export function readDataColumns(rows: string[][], xIdx: number, yIdx: number): { x: number[]; y: number[] } {
+export interface ReadDataOptions {
+  startRow?: number
+  endRow?: number
+  rowStep?: number
+  absoluteLineNum?: boolean
+  ignoreComments?: boolean
+  tabAsSpace?: boolean
+  rawText?: readonly string[]
+}
+
+export function readDataColumns(
+  rows: string[][],
+  xIdx: number,
+  yIdx: number,
+  opts?: ReadDataOptions
+): { x: number[]; y: number[]; keptRows: string[][] } {
   const x: number[] = []
   const y: number[] = []
-  for (const cells of rows) {
-    const pair = readDataCellPair(cells, xIdx, yIdx)
+  const keptRows: string[][] = []
+  const startRow = Math.max(0, opts?.startRow ?? 0)
+  const endRow = opts?.endRow ?? -1
+  const rowStep = Math.max(1, opts?.rowStep ?? 1)
+  const absolute = opts?.absoluteLineNum ?? false
+  const ignoreComments = opts?.ignoreComments ?? false
+  const tabAsSpace = opts?.tabAsSpace ?? false
+  const rawText = opts?.rawText
+
+  let validSeen = 0
+  let absRow = 0
+  let keptIndex = 0
+  for (let i = 0; i < rows.length; i++) {
+    const rawLine = rawText?.[i]
+    const cells = rawLine !== undefined && tabAsSpace ? splitDataFields(rawLine, true) : rows[i]
+    const firstToken = cells[0] || ''
+    if (isCommentDataRow(firstToken)) {
+      if (!ignoreComments) absRow++
+      continue
+    }
+    const lineIndex = absolute ? absRow : validSeen
+    absRow++
+    const pair = readDataCellPair(cells, xIdx, yIdx, validSeen)
     if (!pair) continue
+    validSeen++
+    if (lineIndex < startRow) continue
+    if (endRow >= 0 && lineIndex > endRow) break
+    if ((keptIndex % rowStep) !== 0) {
+      keptIndex++
+      continue
+    }
+    keptIndex++
     x.push(pair.x)
     y.push(pair.y)
+    keptRows.push(cells)
   }
-  return { x, y }
+  return { x, y, keptRows }
+}
+
+export function applyMovingAverage(values: number[], radius: number): number[] {
+  const n = Math.floor(radius)
+  if (n <= 0 || values.length === 0) return values
+  const out: number[] = new Array(values.length)
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isFinite(values[i])) {
+      out[i] = NaN
+      continue
+    }
+    let sum = 0
+    let count = 0
+    const lo = Math.max(0, i - n)
+    const hi = Math.min(values.length - 1, i + n)
+    for (let j = lo; j <= hi; j++) {
+      if (Number.isFinite(values[j])) {
+        sum += values[j]
+        count++
+      }
+    }
+    out[i] = count > 0 ? sum / count : NaN
+  }
+  return out
 }
 
 export function parseDatasetContent(text: string, fileName: string, filePath?: string): Dataset {
@@ -66,6 +142,10 @@ export function parseDatasetContent(text: string, fileName: string, filePath?: s
 
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue
+    if (isCommentDataRow(line)) {
+      rawLines.push([line.trim()])
+      continue
+    }
     rawLines.push(splitDataFields(line))
   }
   const { x, y } = readDataColumns(rawLines, 0, 1)
@@ -101,4 +181,42 @@ export function evaluateMathExprWithConstants(
 
 export function evaluateMathExpr(expr: string, val: number, varName: MathVar): number {
   return evaluateMathExprWithConstants(expr, val, varName)
+}
+
+export function evaluateSeriesMathExpr(
+  expr: string,
+  xs: readonly number[],
+  ys: readonly number[],
+  varName: MathVar,
+  constants?: readonly number[],
+  keptRows?: readonly string[][],
+  allRawLines?: readonly (readonly string[][] | undefined)[]
+): number[] {
+  const fallback = varName === 'x' ? [...xs] : [...ys]
+  const source = expr ? expr.trim() : ''
+  if (!source) return fallback
+  const compiled = compileSeriesMathExpr(source)
+  if (!compiled) return fallback
+  const n = Math.min(xs.length, ys.length)
+  const out: number[] = new Array(n)
+  const extremumCache: NonNullable<MathEvalContext['extremumCache']> = new Map()
+  const integCache: NonNullable<MathEvalContext['integCache']> = new Map()
+  for (let i = 0; i < n; i++) {
+    const ctx: MathEvalContext = {
+      x: xs[i],
+      y: ys[i],
+      constants,
+      row: keptRows?.[i],
+      rawLines: keptRows,
+      rowIndex: i,
+      allRawLines,
+      seriesX: xs,
+      seriesY: ys,
+      extremumCache,
+      integCache,
+    }
+    const res = compiled(ctx)
+    out[i] = Number.isFinite(res) ? res : NaN
+  }
+  return out
 }
