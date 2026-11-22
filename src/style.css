@@ -378,6 +378,11 @@ body.accesskey-mode .menu-accel {
   height: 16px;
 }
 
+.toolbar-btn .icon-svg {
+  width: 18px;
+  height: 18px;
+}
+
 .toolbar-btn:hover {
   background-color: var(--slate-200);
   color: var(--slate-900);
@@ -475,6 +480,11 @@ body.accesskey-mode .menu-accel {
 .zoom-step-btn .icon {
   width: 14px;
   height: 14px;
+}
+
+.zoom-step-btn .icon-svg {
+  width: 16px;
+  height: 16px;
 }
 
 .zoom-step-btn:hover {
@@ -1032,6 +1042,14 @@ body.accesskey-mode .menu-accel {
   background-color: currentColor;
   -webkit-mask: var(--icon-url) center / contain no-repeat;
   mask: var(--icon-url) center / contain no-repeat;
+}
+
+.icon-svg {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  vertical-align: middle;
 }
 
 .icon-read-value {
@@ -3205,6 +3223,11 @@ body.shape-drawing * {
     height: 18px;
   }
 
+  .toolbar-btn .icon-svg {
+    width: 20px;
+    height: 20px;
+  }
+
   /* ── Workspace fills remaining space ── */
   .workspace {
     flex: 1;
@@ -3266,7 +3289,8 @@ body.shape-drawing * {
     padding: 4px 6px;
   }
 
-  .mobile-nav-btn .icon {
+  .mobile-nav-btn .icon,
+  .mobile-nav-btn .icon-svg {
     width: 22px;
     height: 22px;
   }

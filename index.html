@@ -10,6 +10,188 @@
     <title>SmaPlot - Untitled</title>
   </head>
   <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+      <symbol id="soft-pastel-newFile" viewBox="0 0 24 24">
+        <path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5L14 3.5z" fill="#bae6fd" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M14 3.5v4a1 1 0 0 0 1 1h4" fill="#e0f2fe" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M12 12v4M10 14h4" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-newPlot" viewBox="0 0 24 24">
+        <path d="M12.5 19.5H6A2.5 2.5 0 0 1 3.5 17V6A2.5 2.5 0 0 1 6 3.5h11A2.5 2.5 0 0 1 19.5 6v6.5" fill="#bbf7d0" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M6.5 14l2.8-3.8 2.4 2 3.3-4.2" fill="none" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M17.5 14.5v6M14.5 17.5h6" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-preview" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="12" height="15" rx="2.5" fill="#fde68a" stroke="#334155" stroke-width="1.5"/>
+        <path d="M7.5 8.5h5M7.5 11.5h3.5" stroke="#b45309" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="15.5" cy="15" r="4" fill="#e0f2fe" stroke="#334155" stroke-width="1.5"/>
+        <path d="M18.5 18l2 2" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-openFile" viewBox="0 0 24 24">
+        <path d="M3.5 17.2V6.8A1.8 1.8 0 0 1 5.3 5h4.2l1.8 2h6.9A1.8 1.8 0 0 1 20 8.8V11H6.2z" fill="#fcd34d" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M3.5 17.2l2.1-5.6a1.5 1.5 0 0 1 1.4-1h13a1.2 1.2 0 0 1 1.15 1.55l-1.5 5.4A2 2 0 0 1 17.7 19H5.3a1.8 1.8 0 0 1-1.8-1.8z" fill="#fef08a" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="soft-pastel-print" viewBox="0 0 24 24">
+        <rect x="6.5" y="4" width="11" height="5" rx="1.5" fill="#e0f2fe" stroke="#334155" stroke-width="1.5"/>
+        <rect x="3.5" y="8.5" width="17" height="8" rx="2.5" fill="#ddd6fe" stroke="#334155" stroke-width="1.5"/>
+        <rect x="7" y="13.5" width="10" height="6.5" rx="1.5" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+        <circle cx="17" cy="11.5" r="1.1" fill="#fb7185"/>
+      </symbol>
+      <symbol id="soft-pastel-addText" viewBox="0 0 24 24">
+        <rect x="3" y="4.5" width="18" height="15" rx="4" fill="#fef08a" stroke="#334155" stroke-width="1.5"/>
+        <text x="12" y="15.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#334155">AB</text>
+      </symbol>
+      <symbol id="soft-pastel-addRect" viewBox="0 0 24 24">
+        <rect x="4.5" y="4.5" width="15" height="15" rx="4" fill="#a5f3fc" stroke="#334155" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="soft-pastel-addArrow" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" fill="#ffe4e6" stroke="#f43f5e" stroke-width="1.5"/>
+        <path d="M15.8 8.2L8.5 15.5" stroke="#e11d48" stroke-width="2" stroke-linecap="round"/>
+        <path d="M13.5 15.5H8.5v-5" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="soft-pastel-trimZoom" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="14" height="14" rx="2" fill="#fef9c3"/>
+        <path d="M3 6.5V5a2 2 0 0 1 2-2h1.5M9.5 3h2M14.5 3H15a2 2 0 0 1 2 2v1.5M3 9.5v2M3 14.5V15a2 2 0 0 0 2 2h1.5M17 9.2v1.3M9.2 17h1.3" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="15.2" cy="15.2" r="4.8" fill="#fde68a" stroke="#334155" stroke-width="1.5"/>
+        <path d="M18.6 18.6L21.2 21.2" stroke="#334155" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M15.2 13v4.4M13 15.2h4.4" stroke="#b45309" stroke-width="1.7" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-readValue" viewBox="0 0 24 24">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.6"/>
+        <path d="M5.5 15c2-5.5 4-5.5 6.5 0s4.5 3.5 6.5-1" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M13.5 4.5v15M4.5 14h15" stroke="#fb7185" stroke-width="1.6"/>
+        <circle cx="13.5" cy="14" r="2.2" fill="#f43f5e"/>
+      </symbol>
+      <symbol id="soft-pastel-addConst" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="5" fill="#ddd6fe" stroke="#334155" stroke-width="1.5"/>
+        <text x="12" y="16" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#4c1d95">C</text>
+      </symbol>
+      <symbol id="soft-pastel-layerUp" viewBox="0 0 24 24">
+        <rect x="9.5" y="9.5" width="10.5" height="10.5" rx="3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.4"/>
+        <rect x="4" y="4" width="10.5" height="10.5" rx="3" fill="#bbf7d0" stroke="#334155" stroke-width="1.5"/>
+      </symbol>
+      <symbol id="soft-pastel-layerDown" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="10.5" height="10.5" rx="3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.4"/>
+        <rect x="9.5" y="9.5" width="10.5" height="10.5" rx="3" fill="#fed7aa" stroke="#334155" stroke-width="1.5"/>
+      </symbol>
+      <symbol id="soft-pastel-refresh" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" fill="#fecdd3" stroke="#e11d48" stroke-width="1.5"/>
+        <path d="M12 7.5v5.5" stroke="#e11d48" stroke-width="2.3" stroke-linecap="round"/>
+        <circle cx="12" cy="16.3" r="1.3" fill="#e11d48"/>
+      </symbol>
+      <symbol id="soft-pastel-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>
+        <path d="M9.7 9.5a2.4 2.4 0 0 1 4.6.8c0 1.5-2.3 2-2.3 3.4" fill="none" stroke="#0369a1" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="12" cy="16.7" r="1.2" fill="#0369a1"/>
+      </symbol>
+      <symbol id="soft-pastel-save" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3.5h10.5L20.5 7.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5z" fill="#bae6fd"/>
+        <path d="M7.5 3.5V8a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3.5" fill="#e0f2fe"/>
+        <path d="M13 5.4v1.6" stroke="#0284c7"/>
+        <path d="M7 20.5v-6A1.5 1.5 0 0 1 8.5 13h7a1.5 1.5 0 0 1 1.5 1.5v6z" fill="#ffffff"/>
+        <path d="M9.5 16.5h5" stroke="#0284c7"/>
+      </symbol>
+      <symbol id="soft-pastel-cut" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6.5" cy="7" r="3" fill="#fecdd3" stroke="#e11d48"/>
+        <circle cx="6.5" cy="17" r="3" fill="#fecdd3" stroke="#e11d48"/>
+        <path d="M9 9l11 9.5M9 15l11-9.5"/>
+      </symbol>
+      <symbol id="soft-pastel-copy" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8.5" y="8.5" width="11.5" height="12" rx="3" fill="#bae6fd" fill-opacity="0.75" stroke="#0284c7"/>
+        <path d="M15.5 8.5V5.5a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2.5" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-paste" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="5.5" width="14" height="15" rx="3" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="8.5" y="3" width="7" height="4" rx="2" fill="#ffffff" fill-opacity="0.9" stroke="#0284c7"/>
+        <path d="M8.5 11.5h7M8.5 15h5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-duplicate" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8.5" y="8.5" width="11.5" height="12" rx="3" fill="#bbf7d0" fill-opacity="0.85" stroke="#16a34a"/>
+        <path d="M15.5 8.5V5.5a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2.5" fill="none"/>
+        <path d="M14.25 12v5M11.75 14.5h5" stroke="#15803d"/>
+      </symbol>
+      <symbol id="soft-pastel-delete" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.5 7h15"/>
+        <path d="M9.5 4h5a1 1 0 0 1 1 1v2h-7V5a1 1 0 0 1 1-1z" fill="#e2e8f0"/>
+        <path d="M6.5 7l1 12a2 2 0 0 0 2 1.8h5a2 2 0 0 0 2-1.8l1-12z" fill="#fecdd3" stroke="#e11d48"/>
+        <path d="M10.2 11v5.5M13.8 11v5.5" stroke="#e11d48"/>
+      </symbol>
+      <symbol id="soft-pastel-undo" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 7L4.5 11.5 9 16" stroke="#0284c7"/>
+        <path d="M5 11.5h9a5 5 0 0 1 0 10h-2.5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-redo" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 7l4.5 4.5L15 16" stroke="#0284c7"/>
+        <path d="M19 11.5h-9a5 5 0 0 0 0 10h2.5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-align" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="4" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="7.5" y="6" width="12.5" height="4.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="7.5" y="13.5" width="8.5" height="4.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-alignCenterH" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="3.5" x2="12" y2="20.5" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="5" y="6" width="14" height="4.5" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+        <rect x="7.5" y="13.5" width="9" height="4.5" rx="2" fill="#ffffff"/>
+      </symbol>
+      <symbol id="soft-pastel-alignRight" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="20" y1="4" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="4" y="6" width="12.5" height="4.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="8" y="13.5" width="8.5" height="4.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-alignTop" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="7.5" width="4.5" height="12.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="13.5" y="7.5" width="4.5" height="8.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-alignMiddleV" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3.5" y1="12" x2="20.5" y2="12" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="5" width="4.5" height="14" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+        <rect x="13.5" y="7.5" width="4.5" height="9" rx="2" fill="#ffffff"/>
+      </symbol>
+      <symbol id="soft-pastel-alignBottom" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="20" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="4" width="4.5" height="12.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="13.5" y="8" width="4.5" height="8.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-distributeH" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="4" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <line x1="20" y1="4" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="9.5" y="6" width="5" height="12" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+      </symbol>
+      <symbol id="soft-pastel-distributeV" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="1.80"/>
+        <line x1="4" y1="20" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="9.5" width="12" height="5" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+      </symbol>
+      <symbol id="soft-pastel-color" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H17a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.7 3.5 12 3.5z" fill="#bae6fd" fill-opacity="0.75"/>
+        <circle cx="8" cy="10.5" r="1.2" fill="#fb7185" stroke="none"/>
+        <circle cx="11.5" cy="7.5" r="1.2" fill="#f59e0b" stroke="none"/>
+        <circle cx="15.5" cy="9" r="1.2" fill="#10b981" stroke="none"/>
+        <circle cx="8.5" cy="14.8" r="1.2" fill="#0284c7" stroke="none"/>
+      </symbol>
+      <symbol id="soft-pastel-size" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke-dasharray="2.5 2"/>
+        <path d="M15.5 8.5L8.5 15.5" stroke="#0284c7"/>
+        <path d="M11.5 8.5h4v4M12.5 15.5h-4v-4" stroke="#0284c7"/>
+      </symbol>
+      <symbol id="soft-pastel-snap" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.5 4.5v7.5a5.5 5.5 0 0 0 11 0V4.5" stroke="#334155" stroke-width="1.85"/>
+        <path d="M6.5 4.5h3.5v4H6.5zM14 4.5h3.5v4H14z" fill="#fb7185" fill-opacity="0.85" stroke="#fb7185"/>
+        <path d="M10 8.5v3.5a2 2 0 0 0 4 0V8.5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-zoomIn" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.5" cy="10.5" r="6.5" fill="#bae6fd" fill-opacity="0.75" stroke="#0284c7"/>
+        <path d="M15.4 15.4L20 20" stroke="#334155" stroke-width="1.90"/>
+        <path d="M10.5 7.5v6M7.5 10.5h6" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-zoomOut" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.5" cy="10.5" r="6.5" fill="#bae6fd" fill-opacity="0.75" stroke="#0284c7"/>
+        <path d="M15.4 15.4L20 20" stroke="#334155" stroke-width="1.90"/>
+        <path d="M7.5 10.5h6" stroke="#334155"/>
+      </symbol>
+    </svg>
     <input type="file" id="globalFileInput" accept=".smp,.SMP,.sma,.SMA,.txt,.TXT,.dat,.DAT,.csv,.CSV,.prn,.PRN,.asc,.ASC" multiple style="display: none;" />    <div id="app" class="app">
       <!-- Title Bar -->
       <header class="titlebar">
@@ -27,14 +209,14 @@
           <span class="icon icon-menu"></span>
         </button>
         <div class="mobile-header-sep"></div>
-          <div class="toolbar-btn" title="New Project" data-action="new"><span class="icon icon-file-text"></span></div>
-        <div class="toolbar-btn" title="New Plot" data-action="new_plot"><span class="icon icon-square-plus-2"></span></div>
-        <div class="toolbar-btn" title="Open" data-action="open"><span class="icon icon-folder-open"></span></div>
-        <div class="toolbar-btn" title="Save" data-action="save"><span class="icon icon-device-floppy"></span></div>
+        <div class="toolbar-btn" title="New Project" data-action="new"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newFile"/></svg></div>
+        <div class="toolbar-btn" title="New Plot" data-action="new_plot"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newPlot"/></svg></div>
+        <div class="toolbar-btn" title="Open" data-action="open"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-openFile"/></svg></div>
+        <div class="toolbar-btn" title="Save" data-action="save"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-save"/></svg></div>
         <div class="mobile-header-sep"></div>
-        <div class="toolbar-btn" title="Undo" data-action="undo"><span class="icon icon-arrow-back-up"></span></div>
-        <div class="toolbar-btn" title="Redo" data-action="redo"><span class="icon icon-arrow-forward-up"></span></div>
-        <div class="toolbar-btn" title="Delete" data-action="delete"><span class="icon icon-trash"></span></div>
+        <div class="toolbar-btn" title="Undo" data-action="undo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-undo"/></svg></div>
+        <div class="toolbar-btn" title="Redo" data-action="redo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-redo"/></svg></div>
+        <div class="toolbar-btn" title="Delete" data-action="delete"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-delete"/></svg></div>
       </header>
 
       <!-- Menu Bar -->
@@ -222,80 +404,56 @@
 
         <!-- Toolbar -->
         <div class="toolbar">
-          <div class="toolbar-btn" title="New Project" data-action="new"><span class="icon icon-file-text"></span></div>
-          <div class="toolbar-btn" title="New Plot" data-action="new_plot"><span class="icon icon-square-plus-2"></span></div>
-          <div class="toolbar-btn" title="Open" data-action="open"><span class="icon icon-folder-open"></span></div>
-          <div class="toolbar-btn" title="Save" data-action="save"><span class="icon icon-device-floppy"></span></div>
+          <div class="toolbar-btn" title="New Project" data-action="new"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newFile"/></svg></div>
+          <div class="toolbar-btn" title="New Plot" data-action="new_plot"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newPlot"/></svg></div>
+          <div class="toolbar-btn" title="Open" data-action="open"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-openFile"/></svg></div>
+          <div class="toolbar-btn" title="Save" data-action="save"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-save"/></svg></div>
           <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Text" data-action="text"><span class="icon icon-abc"></span></div>
-          <div class="toolbar-btn" title="Rectangle" data-action="rectangle"><span class="icon icon-square toolbar-icon-rect"></span></div>
-          <div class="toolbar-btn" title="Arrow" data-action="arrow"><span class="icon icon-arrow-down-left-circle toolbar-icon-arrow"></span></div>
+          <div class="toolbar-btn" title="Text" data-action="text"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addText"/></svg></div>
+          <div class="toolbar-btn" title="Rectangle" data-action="rectangle"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addRect"/></svg></div>
+          <div class="toolbar-btn" title="Arrow" data-action="arrow"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addArrow"/></svg></div>
           <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Trimming" data-action="trimming"><span class="icon icon-zoom-in"></span></div>
-          <div class="toolbar-btn" title="Read Value" data-action="read-value"><span class="icon icon-read-value"></span></div>
-          <div class="toolbar-btn" title="Constant" data-action="constant"><span class="icon icon-letter-c"></span></div>
+          <div class="toolbar-btn" title="Trimming" data-action="trimming"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-trimZoom"/></svg></div>
+          <div class="toolbar-btn" title="Read Value" data-action="read-value"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-readValue"/></svg></div>
+          <div class="toolbar-btn" title="Constant" data-action="constant"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addConst"/></svg></div>
           <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Help (F1)" data-action="help"><span class="icon icon-help toolbar-icon-help"></span></div>
+          <div class="toolbar-btn" title="Help (F1)" data-action="help"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-help"/></svg></div>
           <div class="toolbar-right-group">
-            <div class="toolbar-btn" title="Undo (Ctrl+Z)" data-action="undo"><span class="icon icon-arrow-back-up"></span></div>
-            <div class="toolbar-btn" title="Redo (Ctrl+Y)" data-action="redo"><span class="icon icon-arrow-forward-up"></span></div>
+            <div class="toolbar-btn" title="Undo (Ctrl+Z)" data-action="undo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-undo"/></svg></div>
+            <div class="toolbar-btn" title="Redo (Ctrl+Y)" data-action="redo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-redo"/></svg></div>
             <div class="toolbar-sep"></div>
-            <div class="toolbar-btn" title="Cut (Ctrl+X)" data-action="cut">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
-            </div>
-            <div class="toolbar-btn" title="Copy (Ctrl+C)" data-action="copy">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </div>
-            <div class="toolbar-btn" title="Paste (Ctrl+V)" data-action="paste">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
-            </div>
-            <div class="toolbar-btn" title="Duplicate (Ctrl+D)" data-action="duplicate">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/><line x1="14" y1="11" x2="14" y2="17"/><line x1="11" y1="14" x2="17" y2="14"/></svg>
-            </div>
-            <div class="toolbar-btn" title="Delete (Del)" data-action="delete"><span class="icon icon-trash"></span></div>
+            <div class="toolbar-btn" title="Cut (Ctrl+X)" data-action="cut"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-cut"/></svg></div>
+            <div class="toolbar-btn" title="Copy (Ctrl+C)" data-action="copy"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-copy"/></svg></div>
+            <div class="toolbar-btn" title="Paste (Ctrl+V)" data-action="paste"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-paste"/></svg></div>
+            <div class="toolbar-btn" title="Duplicate (Ctrl+D)" data-action="duplicate"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-duplicate"/></svg></div>
+            <div class="toolbar-btn" title="Delete (Del)" data-action="delete"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-delete"/></svg></div>
             <div class="toolbar-sep"></div>
             <div class="toolbar-align-wrap" id="toolbarAlignWrap">
               <div class="toolbar-btn toolbar-align-trigger" id="toolbarAlignTrigger" title="Align & Distribute" data-action="align_menu">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="2" y="2" width="1.5" height="12"/><rect x="5" y="4" width="9" height="3" rx="0.6"/><rect x="5" y="9" width="6" height="3" rx="0.6"/></svg>
+                <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-align"/></svg>
                 <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 4.5 6 7.5 9 4.5"/></svg>
               </div>
               <div class="toolbar-align-popover" id="toolbarAlignPopover">
-                <div class="toolbar-btn" title="Align Left" data-action="align_left">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="2" y="2" width="1.5" height="12"/><rect x="5" y="4" width="9" height="3" rx="0.6"/><rect x="5" y="9" width="6" height="3" rx="0.6"/></svg>
-                </div>
-                <div class="toolbar-btn" title="Align Center (Horizontal)" data-action="align_center_h">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="7.25" y="1.5" width="1.5" height="13"/><rect x="3" y="4" width="10" height="3" rx="0.6"/><rect x="4.5" y="9" width="7" height="3" rx="0.6"/></svg>
-                </div>
-                <div class="toolbar-btn" title="Align Right" data-action="align_right">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="12.5" y="2" width="1.5" height="12"/><rect x="2" y="4" width="9" height="3" rx="0.6"/><rect x="5" y="9" width="6" height="3" rx="0.6"/></svg>
-                </div>
+                <div class="toolbar-btn" title="Align Left" data-action="align_left"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-align"/></svg></div>
+                <div class="toolbar-btn" title="Align Center (Horizontal)" data-action="align_center_h"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignCenterH"/></svg></div>
+                <div class="toolbar-btn" title="Align Right" data-action="align_right"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignRight"/></svg></div>
                 <div class="toolbar-sep"></div>
-                <div class="toolbar-btn" title="Align Top" data-action="align_top">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="2" y="2" width="12" height="1.5"/><rect x="4" y="5" width="3" height="9" rx="0.6"/><rect x="9" y="5" width="3" height="6" rx="0.6"/></svg>
-                </div>
-                <div class="toolbar-btn" title="Align Middle (Vertical)" data-action="align_middle_v">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="7.25" width="13" height="1.5"/><rect x="4" y="3" width="3" height="10" rx="0.6"/><rect x="9" y="4.5" width="3" height="7" rx="0.6"/></svg>
-                </div>
-                <div class="toolbar-btn" title="Align Bottom" data-action="align_bottom">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="2" y="12.5" width="12" height="1.5"/><rect x="4" y="2" width="3" height="9" rx="0.6"/><rect x="9" y="5" width="3" height="6" rx="0.6"/></svg>
-                </div>
+                <div class="toolbar-btn" title="Align Top" data-action="align_top"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignTop"/></svg></div>
+                <div class="toolbar-btn" title="Align Middle (Vertical)" data-action="align_middle_v"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignMiddleV"/></svg></div>
+                <div class="toolbar-btn" title="Align Bottom" data-action="align_bottom"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignBottom"/></svg></div>
                 <div class="toolbar-sep"></div>
-                <div class="toolbar-btn" title="Distribute Horizontally" data-action="distribute_h">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="2" y="2" width="1.4" height="12"/><rect x="12.6" y="2" width="1.4" height="12"/><rect x="6.5" y="4" width="3" height="8" rx="0.6"/></svg>
-                </div>
-                <div class="toolbar-btn" title="Distribute Vertically" data-action="distribute_v">
-                  <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="2" y="2" width="12" height="1.4"/><rect x="2" y="12.6" width="12" height="1.4"/><rect x="4" y="6.5" width="8" height="3" rx="0.6"/></svg>
-                </div>
+                <div class="toolbar-btn" title="Distribute Horizontally" data-action="distribute_h"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-distributeH"/></svg></div>
+                <div class="toolbar-btn" title="Distribute Vertically" data-action="distribute_v"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-distributeV"/></svg></div>
               </div>
             </div>
             <div class="toolbar-sep"></div>
             <div class="toolbar-zoom">
             <button type="button" class="zoom-step-btn zoom-btn-out" title="Zoom Out (Ctrl+-)">
-              <span class="icon icon-minus"></span>
+              <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-zoomOut"/></svg>
             </button>
             <input type="range" class="zoom-slider" min="50" max="500" step="5" value="100" title="Zoom Level (Drag to adjust)">
             <button type="button" class="zoom-step-btn zoom-btn-in" title="Zoom In (Ctrl++)">
-              <span class="icon icon-plus"></span>
+              <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-zoomIn"/></svg>
             </button>
             <button type="button" class="zoom-value" title="Reset Zoom to 100% (Click to reset)">100%</button>
           </div>
@@ -328,27 +486,27 @@
         <!-- Mobile Bottom Navigation Bar (hidden on desktop via CSS) -->
         <nav class="mobile-nav" id="mobileNav" aria-label="Mobile Navigation">
           <button class="mobile-nav-btn" title="Text" data-action="text" aria-label="Insert text">
-            <span class="icon icon-abc"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addText"/></svg>
             <span class="mobile-nav-label">Text</span>
           </button>
           <button class="mobile-nav-btn" title="Rectangle" data-action="rectangle" aria-label="Insert rectangle">
-            <span class="icon icon-square toolbar-icon-rect"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addRect"/></svg>
             <span class="mobile-nav-label">Rectangle</span>
           </button>
           <button class="mobile-nav-btn" title="Arrow" data-action="arrow" aria-label="Insert arrow">
-            <span class="icon icon-arrow-down-left-circle toolbar-icon-arrow"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addArrow"/></svg>
             <span class="mobile-nav-label">Arrow</span>
           </button>
           <button class="mobile-nav-btn" title="Trimming" data-action="trimming" aria-label="Trimming">
-            <span class="icon icon-zoom-in"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-trimZoom"/></svg>
             <span class="mobile-nav-label">Trim</span>
           </button>
           <button class="mobile-nav-btn" title="Read Value" data-action="read-value" aria-label="Read value">
-            <span class="icon icon-read-value"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-readValue"/></svg>
             <span class="mobile-nav-label">Read</span>
           </button>
           <button class="mobile-nav-btn" title="Constant" data-action="constant" aria-label="Constant">
-            <span class="icon icon-letter-c"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addConst"/></svg>
             <span class="mobile-nav-label">Const</span>
           </button>
         </nav>
@@ -1643,7 +1801,7 @@ a*x*exp(b*x)</textarea>
       <div class="dialog-window read-value-dialog" id="readValueDialog" style="user-select: none;">
         <div class="dialog-header">
           <div style="display: flex; align-items: center;">
-            <span class="icon icon-read-value" style="width: 16px; height: 16px; margin-right: 6px;"></span>
+            <svg class="icon-svg" style="width: 16px; height: 16px; margin-right: 6px;" aria-hidden="true"><use href="#soft-pastel-readValue"/></svg>
             <span class="dialog-title" id="readValueTitle">Read Value</span>
           </div>
           <button class="dialog-close-btn" id="closeReadValueDialogBtn" title="Close"><span class="icon icon-x"></span></button>
