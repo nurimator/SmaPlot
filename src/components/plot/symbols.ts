@@ -120,11 +120,12 @@ export function ensureHatchPattern(svg: SVGSVGElement, brush: string, color: str
 export function resolveBrushFill(
   svg: SVGSVGElement | null,
   brush: string | undefined,
-  paintColor: string
+  paintColor: string,
+  hatchColor?: string
 ): string {
   if (brush === 'empty') return 'none'
   if (brush === 'white') return '#ffffff'
-  if (svg && brush && HATCH_PATHS[brush]) return ensureHatchPattern(svg, brush, paintColor)
+  if (svg && brush && HATCH_PATHS[brush]) return ensureHatchPattern(svg, brush, hatchColor || paintColor)
   return paintColor
 }
 

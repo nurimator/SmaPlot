@@ -128,6 +128,15 @@ function showBgFromPositionParts(parts: string[]): boolean | undefined {
   return undefined
 }
 
+function alignFromPositionParts(parts: string[]): 'left' | 'center' | 'right' | undefined {
+  if (parts.length < 5) return undefined
+  const flag = parts[4].trim()
+  if (flag === '0') return 'left'
+  if (flag === '1') return 'center'
+  if (flag === '2') return 'right'
+  return undefined
+}
+
 function fontSpecToSize(raw: number): number {
   const v = Math.abs(raw)
   if (!isFinite(v) || v <= 0) return 0
@@ -371,6 +380,7 @@ function parseLegacyTitleSection(
       yNorm,
       posTail: positionParts.slice(2).join(' '),
       showBg: showBgFromPositionParts(positionParts),
+      align: alignFromPositionParts(positionParts),
       rotation: font1.rotation,
       fontFamily: fontFamily1 || 'Times New Roman',
       fontFamily1: fontFamily1,
@@ -1211,6 +1221,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
             const textColorCode = posParts.length >= 3 ? parseInt(posParts[2], 10) : NaN
             const textColor = Number.isFinite(textColorCode) && textColorCode >= 0 ? bgrToHex(textColorCode) : undefined
             const showBg = showBgFromPositionParts(posParts)
+            const align = alignFromPositionParts(posParts)
             i++
             if (i < docLines.length) {
               const rawTxt = docLines[i]
@@ -1298,6 +1309,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
                 yNorm,
                 posTail,
                 showBg,
+                align,
                 rotation,
                 fontFamily,
                 fontFamilyRaw,

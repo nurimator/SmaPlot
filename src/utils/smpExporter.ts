@@ -264,7 +264,12 @@ function annotationLineForExport(item: SmpLineAnnotation, isRectangle: boolean):
 // Text/legend position line token 3 is the "show background" flag: 2 = show, 1 = hide.
 // Only that token is touched, so charset/mode and any other trailing values survive untouched.
 // showBg === undefined leaves the tail byte-identical to the source file.
-function positionTailWithProps(posTail: string | undefined, color: string | undefined, showBg: boolean | undefined): string {
+function positionTailWithProps(
+  posTail: string | undefined,
+  color: string | undefined,
+  showBg: boolean | undefined,
+  align: 'left' | 'center' | 'right' | undefined
+): string {
   const rawParts = (posTail || '').trim().length > 0 ? (posTail as string).trim().split(/\s+/) : []
   let changed = false
   const parts = [...rawParts]
@@ -287,6 +292,19 @@ function positionTailWithProps(posTail: string | undefined, color: string | unde
       changed = true
     }
   }
+  if (align !== undefined) {
+    const nextAlign = align === 'center' ? '1' : align === 'right' ? '2' : '0'
+    if (rawParts.length >= 3) {
+      if (parts[2] !== nextAlign) {
+        parts[2] = nextAlign
+        changed = true
+      }
+    } else if (nextAlign !== '0') {
+      while (parts.length < 3) parts.push(parts.length === 1 ? '1' : '0')
+      parts[2] = nextAlign
+      changed = true
+    }
+  }
   return changed ? parts.join(' ') : (posTail || '')
 }
 
@@ -297,7 +315,7 @@ function titleItemLines(doc: SmpPlotDoc, item: SmpLegendItem, legacy: boolean, p
   const lines: string[] = []
   const x = Math.round((item.xNorm / 10000) * doc.width)
   const y = Math.round((item.yNorm / 10000) * doc.height)
-  const posTail = positionTailWithProps(item.posTail, item.color, item.showBg) || posTailFallback
+  const posTail = positionTailWithProps(item.posTail, item.color, item.showBg, item.align) || posTailFallback
   lines.push(`${x} ${y}${posTail ? ` ${posTail}` : ''}`)
   const textForExport = item.text !== undefined && item.text !== '' ? item.text : (item.rawText || '')
   lines.push(unicodeToSmp(textForExport).replace(/\n/g, '\\n'))

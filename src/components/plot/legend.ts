@@ -545,7 +545,7 @@ export function renderLegend(ctx: PlotRenderContext): void {
             const plotType = ds.options?.plotType || 'no_dot'
             if (plotType !== 'no_dot' && plotType !== 'none' && plotType !== 'bar') {
               const dotColor = ds.options?.dotColor || color
-              const paintColor = resolveBrushFill(svg, ds.options?.brush, ds.options?.paintColor || '#ffffff')
+              const paintColor = resolveBrushFill(svg, ds.options?.brush, ds.options?.paintColor || '#ffffff', dotColor)
               const radius = ds.options?.size || 3
               const symbol = createSeriesSymbol(plotType, px + sampleLength / 2, midY, radius, dotColor, paintColor, legStrokeW)
               if (symbol) {

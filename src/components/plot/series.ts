@@ -195,7 +195,7 @@ export function renderSeries(ctx: PlotRenderContext): void {
     const strokeWidth = String(Math.max(0.4, Number((seriesWidthMm * scaleX).toFixed(2))))
     const dotColor = opts.dotColor || '#000000'
     const paintColor = opts.paintColor || '#ffffff'
-    const brushFill = resolveBrushFill(svg, opts.brush, paintColor)
+    const brushFill = resolveBrushFill(svg, opts.brush, paintColor, dotColor)
     const dotSize = opts.size || 3
     const plotType = opts.plotType || 'no_dot'
     const lineType = opts.lineType || 'solid'
