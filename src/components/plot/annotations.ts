@@ -239,7 +239,7 @@ export function renderFigureObjects(ctx: PlotRenderContext): void {
   const svgTop = parseFloat(svg.style.top) || 0
 
   figures.forEach((fig, figIdx) => {
-    if (!fig.dataUrl) return
+    if (!fig.dataUrl || fig.widthMm <= 0 || fig.heightMm <= 0) return
     const x = fig.absolutePos ? fig.xMm * scaleX - svgLeft : margin.l + fig.xMm * scaleX
     const y = fig.absolutePos ? fig.yMm * scaleY - svgTop : margin.t + fig.yMm * scaleY
     const w = Math.max(4, fig.widthMm * scaleX)

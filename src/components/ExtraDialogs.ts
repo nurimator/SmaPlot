@@ -77,6 +77,7 @@ export function initSetupDialog(overlayEl: HTMLElement): void {
       canvasBgColor: overlayEl.querySelector<HTMLInputElement>('#setupBgColor')?.value || '#ffffff',
       autoRenewColors: overlayEl.querySelector<HTMLInputElement>('#setupAutoRenewColors')?.checked ?? false,
       snapMm: parseFloat(overlayEl.querySelector<HTMLSelectElement>('#setupSnapMm')?.value || '0') || 0,
+      figureSaveFormat: overlayEl.querySelector<HTMLSelectElement>('#setupFigureFormat')?.value === 'original' ? 'original' : 'bmp',
     })
     hide()
   })
@@ -96,6 +97,8 @@ export function showSetupDialog(overlayEl: HTMLElement): void {
   if (bg) bg.value = s.canvasBgColor
   if (ar) ar.checked = s.autoRenewColors
   if (sn) sn.value = String(s.snapMm)
+  const ff = overlayEl.querySelector<HTMLSelectElement>('#setupFigureFormat')
+  if (ff) ff.value = s.figureSaveFormat
   overlayEl.style.display = 'flex'
   const dialogEl = overlayEl.querySelector<HTMLElement>('#setupDialog')
   if (dialogEl) bringDialogToFront(dialogEl)

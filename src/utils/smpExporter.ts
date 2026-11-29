@@ -1,4 +1,4 @@
-import type { Dataset, SmpAxisSpec, SmpLegendItem, SmpLegendRawObject, SmpLineAnnotation, SmpPlotDoc } from '../types.ts'
+import type { Dataset, SmpAxisSpec, SmpFigureItem, SmpLegendItem, SmpLegendRawObject, SmpLineAnnotation, SmpPlotDoc } from '../types.ts'
 import { unicodeToSmp } from './smpSymbolMapper.ts'
 import { PLOT_TO_SYM_CODE } from './smpMarkerCodes.ts'
 import { isLogScaleType } from './scale.ts'
@@ -169,7 +169,7 @@ function sourceVersionForDoc(doc: SmpPlotDoc): string | undefined {
   return undefined
 }
 
-function isLegacyDoc(doc: SmpPlotDoc): boolean {
+export function isLegacyDoc(doc: SmpPlotDoc): boolean {
   const version = sourceVersionForDoc(doc)
   return version === '1.3' || version === '1.4'
 }
@@ -656,7 +656,7 @@ export function serializeSmpDoc(doc: SmpPlotDoc, isMultiDoc = false, writeData =
 
     lines.push('[LEGEND]')
 
-    const exportList: { isRect?: boolean; isLine?: boolean; isText?: boolean; rawLine?: string; item?: SmpLegendItem; aLine?: SmpLineAnnotation; rawObject?: SmpLegendRawObject; order?: number }[] = []
+    const exportList: { isRect?: boolean; isLine?: boolean; isText?: boolean; rawLine?: string; item?: SmpLegendItem; aLine?: SmpLineAnnotation; rawObject?: SmpLegendRawObject; figure?: SmpFigureItem; order?: number }[] = []
 
     legendItems.forEach((item) => {
       if (item.rawLine && item.rawLine.startsWith('3')) {
@@ -689,6 +689,12 @@ export function serializeSmpDoc(doc: SmpPlotDoc, isMultiDoc = false, writeData =
       exportList.push({ rawObject, order: rawObject.legendOrder })
     }
 
+    if (!legacy) {
+      for (const figure of doc.figures || []) {
+        if (figure.smpBinary !== undefined) exportList.push({ figure, order: figure.legendOrder })
+      }
+    }
+
     const orderedList = exportList
       .map((entry, index) => ({ entry, index }))
       .sort((a, b) => (a.entry.order ?? Infinity) - (b.entry.order ?? Infinity) || a.index - b.index)
@@ -697,7 +703,9 @@ export function serializeSmpDoc(doc: SmpPlotDoc, isMultiDoc = false, writeData =
     lines.push(`${orderedList.length}`)
 
     orderedList.forEach((entry) => {
-      if (entry.rawObject) {
+      if (entry.figure) {
+        lines.push('10', ...figureRecordLines(entry.figure), '')
+      } else if (entry.rawObject) {
         lines.push(String(entry.rawObject.legendType))
         lines.push(...entry.rawObject.lines)
         lines.push('')
@@ -773,7 +781,7 @@ export function serializeSmpDoc(doc: SmpPlotDoc, isMultiDoc = false, writeData =
   }
 
   if (writeData) {
-    const dataLines = dataSectionLines(datasets, legacy)
+    const dataLines = dataSectionLines(datasets, legacy, doc.figures)
     lines.push(...dataLines)
     if (dataLines.length === 0) lines.push('')
   }
@@ -781,29 +789,80 @@ export function serializeSmpDoc(doc: SmpPlotDoc, isMultiDoc = false, writeData =
   return lines.join('\r\n')
 }
 
-function dataSectionLines(datasets: Dataset[], legacy: boolean): string[] {
+const DATA_SIZE_SUFFIX = /\s+[0-9a-fA-F]{8}\s+[0-9a-fA-F]{8}\s*$/
+const FIGURE_RECORD_DEFAULT = '0 0 7.000000e+01 2.050000e+01 0 0 40 5000 0 10 300 1 16777215 0 0 1 30 100 0'
+
+function dataHeaderLine(name: string, headerRest: string, sizeBytes: number | null): string {
+  if (sizeBytes === null) return `[${name}] ${headerRest}`
+  const stamp = headerRest.replace(DATA_SIZE_SUFFIX, '')
+  return `[${name}] ${stamp} ${sizeBytes.toString(16).padStart(8, '0')} 00000000`
+}
+
+function sameTokens(raw: string | undefined, rebuilt: string): boolean {
+  return raw !== undefined && raw.trim().split(/\s+/).join(' ') === rebuilt
+}
+
+function figureRecordLines(fig: SmpFigureItem): string[] {
+  const size = [fig.smpPixelWidth ?? 0, fig.smpPixelHeight ?? 0, Math.round(fig.widthMm * 100), Math.round(fig.heightMm * 100)].join(' ')
+  const tokens = (fig.smpRecordLine || FIGURE_RECORD_DEFAULT).trim().split(/\s+/)
+  tokens[0] = formatFloatSci(fig.xMm)
+  tokens[1] = formatFloatSci(fig.yMm)
+  tokens[tokens.length - 1] = fig.absolutePos ? '1' : '0'
+  const record = tokens.join(' ')
+  return [
+    fig.smpBinaryName || fig.fileName,
+    sameTokens(fig.smpSizeLine, size) ? (fig.smpSizeLine as string) : size,
+    sameTokens(fig.smpRecordLine, record) ? (fig.smpRecordLine as string) : record,
+  ]
+}
+
+function uniqueFigureBlocks(figures: SmpFigureItem[]): SmpFigureItem[] {
+  const seen = new Set<string>()
+  const out: SmpFigureItem[] = []
+  for (const fig of figures) {
+    if (fig.smpBinary === undefined) continue
+    const key = (fig.smpBinaryName || fig.fileName).toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(fig)
+  }
+  return out
+}
+
+function dataSectionLines(datasets: Dataset[], legacy: boolean, figures: SmpFigureItem[] = []): string[] {
   // A series derived from a formula (or from analysis) has no source data table - the native format
   // stores only the expression. Emitting the sampled points would fabricate a data block.
-  const sourceDatasets = uniqueDataDatasets(datasets)
-    .filter((ds) => !ds.derivedKind)
-    .map((ds, index) => ({ ds, index }))
-    .sort((a, b) => (a.ds.smpDataOrder ?? Infinity) - (b.ds.smpDataOrder ?? Infinity) || a.index - b.index)
-    .map(({ ds }) => ds)
+  const sourceDatasets = uniqueDataDatasets(datasets).filter((ds) => !ds.derivedKind)
+  const figureBlocks = legacy ? [] : uniqueFigureBlocks(figures)
+  const entries = [
+    ...sourceDatasets.map((ds) => ({ ds, fig: undefined as SmpFigureItem | undefined, order: ds.smpDataOrder })),
+    ...figureBlocks.map((fig) => ({ ds: undefined as Dataset | undefined, fig, order: fig.smpDataOrder })),
+  ]
+    .map((entry, index) => ({ ...entry, index }))
+    .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.index - b.index)
   // 1.8 always writes a [DATA] header, even with no series; 1.3/1.4 omit it entirely.
-  if (sourceDatasets.length === 0 && legacy) return []
+  if (entries.length === 0 && legacy) return []
 
+  const sized = figureBlocks.length > 0
   const lines: string[] = ['[DATA]']
   const nowStamp = formatDateTimestamp()
 
   let first = true
-  for (const ds of sourceDatasets) {
+  for (const { ds, fig } of entries) {
     if (!first) lines.push('')
     first = false
+
+    if (fig) {
+      const binary = fig.smpBinary as string
+      lines.push(dataHeaderLine(fig.smpBinaryName || fig.fileName, fig.smpDataHeaderRest || nowStamp, binary.length))
+      lines.push(`${binary}[End of Data]`)
+      continue
+    }
+    if (!ds) continue
 
     const cleanName = ds.name.replace(/^\d+\s+/, '').replace(/\.txt$/i, '')
     const headerInfo = ds.smpDataHeaderRest || nowStamp
     const dataTag = ds.smpDataName || ds.smpSeriesName || `${cleanName}.txt`
-    lines.push(`[${dataTag}] ${headerInfo}`)
 
     const rows: string[][] =
       ds.rawLines && ds.rawLines.length > 0
@@ -818,14 +877,22 @@ function dataSectionLines(datasets: Dataset[], legacy: boolean): string[] {
     const endInline = ds.smpDataEndLine !== undefined && rawText !== undefined && rawText.length === rows.length && rows.length > 0
 
     const rowCount = endInline ? rows.length - 1 : rows.length
+    const body: string[] = []
     for (let i = 0; i < rowCount; i++) {
-      lines.push(rawText?.[i] ?? rows[i].join(separator))
+      body.push(rawText?.[i] ?? rows[i].join(separator))
     }
-    lines.push(endInline ? (ds.smpDataEndLine as string) : '[End of Data]')
+    const endLine = endInline ? (ds.smpDataEndLine as string) : '[End of Data]'
+    let sizeBytes: number | null = null
+    if (sized || DATA_SIZE_SUFFIX.test(headerInfo)) {
+      const endAt = endLine.indexOf('[End of Data]')
+      sizeBytes = (body.length > 0 ? body.join('\r\n').length + 2 : 0) + Math.max(0, endAt)
+    }
+    lines.push(dataHeaderLine(dataTag, headerInfo, sizeBytes))
+    lines.push(...body, endLine)
   }
 
   lines.push('')
-  if (sourceDatasets.length > 0) lines.push('')
+  if (entries.length > 0) lines.push('')
   return lines
 
 }
@@ -841,7 +908,7 @@ export function serializeSmpProject(docs: SmpPlotDoc[]): string {
   ]
 
   const allDatasets = uniqueDataDatasets(docs.flatMap((doc) => doc.datasets || []))
-  chunks.push(dataSectionLines(allDatasets, false).join('\r\n'))
+  chunks.push(dataSectionLines(allDatasets, false, docs.flatMap((doc) => doc.figures || [])).join('\r\n'))
 
   return chunks.join('\r\n')
 }
@@ -874,7 +941,7 @@ export function encodeWindows1252(text: string): ArrayBuffer {
   let byteCount = 0
 
   for (const char of text) {
-    const codePoint = char.codePointAt(0) || 0x3f
+    const codePoint = char.codePointAt(0) ?? 0x3f
     let byte = WINDOWS_1252_SPECIAL_BYTES.get(codePoint)
 
     if (byte === undefined && codePoint <= 0xff) {

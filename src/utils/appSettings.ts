@@ -1,3 +1,5 @@
+export type FigureSaveFormat = 'bmp' | 'original'
+
 export interface AppSettings {
   showToolbar: boolean
   showStatusbar: boolean
@@ -5,6 +7,7 @@ export interface AppSettings {
   canvasBgColor: string
   autoRenewColors: boolean
   snapMm: number
+  figureSaveFormat: FigureSaveFormat
 }
 
 const SETTINGS_KEY = 'smaplot:settings'
@@ -16,6 +19,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   canvasBgColor: '#ffffff',
   autoRenewColors: false,
   snapMm: 0,
+  figureSaveFormat: 'bmp',
 }
 
 let currentSettings: AppSettings = loadAppSettings()
@@ -32,6 +36,7 @@ export function loadAppSettings(): AppSettings {
       canvasBgColor: typeof parsed.canvasBgColor === 'string' && parsed.canvasBgColor ? parsed.canvasBgColor : '#ffffff',
       autoRenewColors: !!parsed.autoRenewColors,
       snapMm: typeof parsed.snapMm === 'number' && Number.isFinite(parsed.snapMm) ? parsed.snapMm : 0,
+      figureSaveFormat: parsed.figureSaveFormat === 'original' ? 'original' : 'bmp',
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

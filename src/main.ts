@@ -99,7 +99,7 @@ import {
   showHelpDialog,
   showSetupDialog,
 } from './components/ExtraDialogs.ts'
-import { applyAppSettings } from './utils/appSettings.ts'
+import { applyAppSettings, getAppSettings } from './utils/appSettings.ts'
 import { initCustomSelects } from './components/CustomSelect.ts'
 import { initFrameDialog, showFrameDialog } from './components/FrameDialog.ts'
 import { hideAboutDialog, initAboutDialog, showAboutDialog } from './components/AboutDialog.ts'
@@ -107,6 +107,7 @@ import { initColorPickerDialog, hideColorPickerDialog } from './components/Color
 import { hideReadValueDialog, initReadValueDialog, isReadValueOpen, showReadValueDialog } from './components/ReadValueDialog.ts'
 import { parseDatasetContent } from './utils/dataset.ts'
 import { downloadFile, encodeWindows1252, serializeSmpProject } from './utils/smpExporter.ts'
+import { countUnsavedFigures, prepareFiguresForSave } from './utils/smpFigure.ts'
 import {
   getCurrentProjectFileName,
   isProjectDirty,
@@ -256,26 +257,32 @@ async function confirmDiscardChanges(message: string): Promise<boolean> {
 }
 
 // save
-function buildProjectContent(): string | null {
-  const svgs = getAllPlotSvgs(graphAreaEl)
-  if (svgs.length === 0) {
-    alert('No plots available in workspace to export.')
-    return null
-  }
-  const docs = svgs.map((svg, idx) => exportPlotToSmpDoc(svg, `PLOT${idx + 1}.SMP`))
-  return serializeSmpProject(docs)
+function hasPlotsToSave(): boolean {
+  if (getAllPlotSvgs(graphAreaEl).length > 0) return true
+  alert('No plots available in workspace to export.')
+  return false
 }
 
-function finishSave(fileName: string, content: string): void {
+interface ProjectContent {
+  content: string
+  unsavedFigures: number
+}
+
+async function buildProjectContent(): Promise<ProjectContent> {
+  const docs = getAllPlotSvgs(graphAreaEl).map((svg, idx) => exportPlotToSmpDoc(svg, `PLOT${idx + 1}.SMP`))
+  await prepareFiguresForSave(docs, getAppSettings().figureSaveFormat === 'bmp')
+  return { content: serializeSmpProject(docs), unsavedFigures: countUnsavedFigures(docs) }
+}
+
+function finishSave(fileName: string, { content, unsavedFigures }: ProjectContent): void {
   setCurrentProjectFileName(fileName)
   addRecentFile(fileName, content)
   updateRecentFilesMenu()
   markProjectClean()
-  const hasFigures = getAllPlotSvgs(graphAreaEl).some((svg) => (getPlotSmpDoc(svg)?.figures?.length || 0) > 0)
-  if (hasFigures) {
+  if (unsavedFigures > 0) {
     showNotice(
-      'Inserted figures are not stored inside .SMP files',
-      'Use File → Export (SVG, PNG, JPG) to save plots with inserted figures.',
+      `Saved without ${unsavedFigures === 1 ? '1 figure' : `${unsavedFigures} figures`}`,
+      `${fileName}: figures cannot be stored in the Sma4Win 1.3/1.4 layout, or their image could not be read.`,
       8000
     )
   } else {
@@ -285,25 +292,25 @@ function finishSave(fileName: string, content: string): void {
 
 async function handleSaveProject(customFileName?: string): Promise<boolean> {
   if (!customFileName && isProjectUntitled()) return handleSaveAsProject()
-  const content = buildProjectContent()
-  if (content === null) return false
+  if (!hasPlotsToSave()) return false
+  const project = await buildProjectContent()
 
   const fileName = customFileName || getCurrentProjectFileName()
-  downloadFile(content, fileName)
-  finishSave(fileName, content)
+  downloadFile(project.content, fileName)
+  finishSave(fileName, project)
   return true
 }
 
 async function handleSaveAsProject(): Promise<boolean> {
-  const content = buildProjectContent()
-  if (content === null) return false
+  if (!hasPlotsToSave()) return false
   const suggestedName = getCurrentProjectFileName()
 
   const handle = await pickSaveHandle(suggestedName)
   if (handle === null) return false
   if (handle) {
-    if (await writeToHandle(handle, encodeWindows1252(content))) {
-      finishSave(handle.name, content)
+    const project = await buildProjectContent()
+    if (await writeToHandle(handle, encodeWindows1252(project.content))) {
+      finishSave(handle.name, project)
       return true
     }
     showNotice(`Could not write to ${handle.name}`, 'Enter a file name to download a copy instead.')

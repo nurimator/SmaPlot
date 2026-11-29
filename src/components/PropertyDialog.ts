@@ -15,6 +15,9 @@ import {
 } from './plot/index.ts'
 import { globalDataManager, showDataManagerDialog } from './DataManager.ts'
 import { downloadFile, hexToBgr, serializeSmpDoc } from '../utils/smpExporter.ts'
+import { countUnsavedFigures, prepareFiguresForSave } from '../utils/smpFigure.ts'
+import { showNotice } from './Notice.ts'
+import { getAppSettings } from '../utils/appSettings.ts'
 import { bgrToHex } from '../utils/smpParser.ts'
 import {
   analyzeTypeName,
@@ -413,13 +416,22 @@ export function initPropertyDialog(overlayEl: HTMLElement): void {
   const propSaveBtn2 = overlayEl.querySelector('#propSaveBtn2')
   const propSaveBtn3 = overlayEl.querySelector('#propSaveBtn3')
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const svg = currentTargetSvg || getSelectedPlotSvg()
     if (svg) {
       const doc = exportPlotToSmpDoc(svg, currentActiveDataset?.name ? `${currentActiveDataset.name}.SMP` : 'FTIR.SMP')
-      const smpContent = serializeSmpDoc(doc)
       const fileName = currentActiveDataset?.fileName?.endsWith('.SMP') ? currentActiveDataset.fileName : (currentActiveDataset?.name ? `${currentActiveDataset.name}.SMP` : 'Project.SMP')
-      downloadFile(smpContent, fileName)
+      try {
+        await prepareFiguresForSave([doc], getAppSettings().figureSaveFormat === 'bmp')
+        downloadFile(serializeSmpDoc(doc), fileName)
+      } catch (err) {
+        showNotice('Could not save', `${fileName}: ${(err as Error).message}`, 8000)
+        return
+      }
+      const unsaved = countUnsavedFigures([doc])
+      if (unsaved > 0) {
+        showNotice(`Saved without ${unsaved === 1 ? '1 figure' : `${unsaved} figures`}`, `${fileName}: figures cannot be stored in the Sma4Win 1.3/1.4 layout, or their image could not be read.`, 8000)
+      }
     } else {
       alert('No active plot to save.')
     }

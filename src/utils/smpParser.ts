@@ -1,5 +1,6 @@
-import type { Dataset, SmpAxisSpec, SmpLegendItem, SmpLegendRawObject, SmpLineAnnotation, SmpMetadata, SmpPlotDoc } from '../types.ts'
+import type { Dataset, SmpAxisSpec, SmpFigureItem, SmpLegendItem, SmpLegendRawObject, SmpLineAnnotation, SmpMetadata, SmpPlotDoc } from '../types.ts'
 import { smpToUnicode } from './smpSymbolMapper.ts'
+import { binaryTextToBytes, bytesToDataUrl } from './smpFigure.ts'
 import { SYM_CODE_TO_PLOT } from './smpMarkerCodes.ts'
 import { sampleFunction as sampleFunctionSpec } from './analyze/functionSeries.ts'
 import { isCommentDataRow, readDataCellPair, readDataColumns, splitDataFields } from './dataset.ts'
@@ -649,7 +650,80 @@ function mergeDataTables(globalTables: Record<string, SmpDataTable>, localTables
   return merged
 }
 
-export function parseSmpContent(text: string, defaultFileName: string): ParseSmpResult {
+interface SmpBinaryBlock {
+  name: string
+  headerRest: string
+  binary: string
+  used?: boolean
+}
+
+const BINARY_DATA_HEADER = /^\[([^\]\r\n]+)\][ \t]+([^\r\n]*?[ \t]([0-9a-fA-F]{8})[ \t]+[0-9a-fA-F]{8})[ \t]*\r?\n/gm
+const FIGURE_RECORD_NAME = /^10[ \t]*\r?\n([^\r\n]+)\r?\n[ \t]*-?\d+[ \t]+-?\d+[ \t]+-?\d+[ \t]+-?\d+[ \t]*\r?\n/gm
+const END_OF_DATA = '[End of Data]'
+
+function extractBinaryDataBlocks(text: string): { text: string; blocks: SmpBinaryBlock[] } {
+  const blocks: SmpBinaryBlock[] = []
+  const pieces: string[] = []
+  const figureNames = new Set<string>()
+  for (const m of text.matchAll(FIGURE_RECORD_NAME)) figureNames.add(m[1].trim())
+  let copied = 0
+  BINARY_DATA_HEADER.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = BINARY_DATA_HEADER.exec(text))) {
+    const start = match.index + match[0].length
+    const end = start + parseInt(match[3], 16)
+    if (end > text.length || !text.startsWith(END_OF_DATA, end)) continue
+    const binary = text.slice(start, end)
+    if (!binary.includes('\u0000') && !figureNames.has(match[1].trim())) continue
+    blocks.push({ name: match[1].trim(), headerRest: match[2].trim(), binary })
+    pieces.push(text.slice(copied, start))
+    copied = end
+    BINARY_DATA_HEADER.lastIndex = end
+  }
+  if (blocks.length === 0) return { text, blocks }
+  pieces.push(text.slice(copied))
+  return { text: pieces.join(''), blocks }
+}
+
+function figureFromRecord(lines: string[], legendOrder: number, blocks: SmpBinaryBlock[], headerOrder: string[]): SmpFigureItem | null {
+  if (lines.length !== 3) return null
+  const fileName = lines[0].trim()
+  const size = lines[1].trim().split(/\s+/).map(Number)
+  const record = lines[2].trim().split(/\s+/)
+  if (!fileName || size.length !== 4 || size.some((v) => !Number.isFinite(v)) || record.length < 3) return null
+  const xMm = parseFloat(record[0])
+  const yMm = parseFloat(record[1])
+  if (!Number.isFinite(xMm) || !Number.isFinite(yMm)) return null
+  const named = blocks.filter((b) => b.name === fileName)
+  const block = named.find((b) => !b.used) ?? named[named.length - 1]
+  if (!block) return null
+  block.used = true
+  const occurrence = named.indexOf(block)
+  const order = dataTableOrder(headerOrder, occurrence > 0 ? `${fileName}#${occurrence}` : fileName)
+  const bytes = binaryTextToBytes(block.binary)
+  const [pxW, pxH, wHund, hHund] = size
+  return {
+    fileName,
+    dataUrl: bytesToDataUrl(bytes),
+    xMm,
+    yMm,
+    widthMm: wHund / 100,
+    heightMm: hHund / 100,
+    absolutePos: record[record.length - 1] === '1',
+    aspectRatio: pxW > 0 && pxH > 0 ? pxW / pxH : undefined,
+    smpBinary: block.binary,
+    smpPixelWidth: pxW,
+    smpPixelHeight: pxH,
+    smpSizeLine: lines[1],
+    smpRecordLine: lines[2],
+    smpDataHeaderRest: block.headerRest,
+    smpDataOrder: order >= 0 ? order : undefined,
+    legendOrder,
+  }
+}
+
+export function parseSmpContent(sourceText: string, defaultFileName: string): ParseSmpResult {
+  const { text, blocks: binaryBlocks } = extractBinaryDataBlocks(sourceText)
   const lines = text.split(/\r?\n/)
   const fileHeaderVersion = parseSmpHeaderVersion(lines)
   const globalFileDatasetsMap = parseDataBlockLines(lines)
@@ -731,6 +805,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
     const legendItems: SmpLegendItem[] = []
     const annotationLines: SmpLineAnnotation[] = []
     const legendRawObjects: SmpLegendRawObject[] = []
+    const figures: SmpFigureItem[] = []
     let legendCounter = 0
     let masksLines: string[] | undefined
     let othersZerosLine = ''
@@ -1451,7 +1526,9 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
               break
             }
           }
-          legendRawObjects.push({ legendType: rawLegendType, lines: objectLines, legendOrder })
+          const figure = rawLegendType === 10 ? figureFromRecord(objectLines, legendOrder, binaryBlocks, dataHeaderOrder) : null
+          if (figure) figures.push(figure)
+          else legendRawObjects.push({ legendType: rawLegendType, lines: objectLines, legendOrder })
           continue
         }
         legendCounter--
@@ -1690,6 +1767,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
       rawMarker: docBlock.marker,
       masksLines,
       legendRawObjects: legendRawObjects.length > 0 ? legendRawObjects : undefined,
+      figures: figures.length > 0 ? figures : undefined,
       left: docLeft,
       top: docTop,
       width: docWidth,

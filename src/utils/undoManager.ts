@@ -66,7 +66,31 @@ function notifyUndoState(): void {
 
 let isApplyingState = false
 
-const clone = <T>(v: T): T => structuredClone(v)
+function cloneValue(v: unknown, seen: WeakMap<object, unknown>): unknown {
+  if (v === null || typeof v !== 'object') return v
+  const known = seen.get(v)
+  if (known !== undefined) return known
+  if (Array.isArray(v)) {
+    const out: unknown[] = new Array(v.length)
+    seen.set(v, out)
+    v.forEach((item, i) => {
+      out[i] = cloneValue(item, seen)
+    })
+    return out
+  }
+  const proto = Object.getPrototypeOf(v)
+  if (proto !== Object.prototype && proto !== null) {
+    const copy = structuredClone(v)
+    seen.set(v, copy)
+    return copy
+  }
+  const out: Record<string, unknown> = {}
+  seen.set(v, out)
+  for (const [key, val] of Object.entries(v)) out[key] = cloneValue(val, seen)
+  return out
+}
+
+const clone = <T>(v: T): T => cloneValue(v, new WeakMap()) as T
 
 export function captureWorkspaceSnapshot(): WorkspaceSnapshot {
   const plots: PlotSnapshot[] = activeSvgs.map((svg: SVGSVGElement) => {

@@ -17,12 +17,14 @@ function tokens(line: string | undefined): string[] {
 
 export function describeSmpFeatures(docs: SmpPlotDoc[]): SmpFeatureReport {
   let figures = 0
+  let blankFigures = 0
   let extendedSeries = 0
   let convertedSeries = 0
   const versions = new Set<string>()
 
   for (const doc of docs) {
     figures += (doc.legendRawObjects || []).filter((obj) => obj.legendType === 10).length
+    blankFigures += (doc.figures || []).filter((fig) => fig.widthMm <= 0 || fig.heightMm <= 0).length
     for (const ds of doc.datasets || []) {
       const kind = parseInt(tokens(ds.smpSeriesCountLine)[0] || '0', 10)
       if (kind === 8 || kind === 9) extendedSeries++
@@ -34,7 +36,8 @@ export function describeSmpFeatures(docs: SmpPlotDoc[]): SmpFeatureReport {
   }
 
   const preserved: string[] = []
-  if (figures > 0) preserved.push(plural(figures, 'embedded figure object', 'embedded figure objects'))
+  if (figures > 0) preserved.push(plural(figures, 'embedded figure object without image data', 'embedded figure objects without image data'))
+  if (blankFigures > 0) preserved.push(plural(blankFigures, 'figure Sma4Win cannot draw (unsupported bitmap header)', 'figures Sma4Win cannot draw (unsupported bitmap header)'))
 
   const unreadable: string[] = []
   if (extendedSeries > 0) unreadable.push(plural(extendedSeries, 'extension-DLL series', 'extension-DLL series'))

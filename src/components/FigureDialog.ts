@@ -82,7 +82,9 @@ function saveFigure(): boolean {
   }
   const doc = ensureSmpDoc(currentSvg)
   if (!doc.figures) doc.figures = []
+  const existing = currentFigIdx >= 0 ? doc.figures[currentFigIdx] : undefined
   const item: SmpFigureItem = {
+    ...(existing && existing.dataUrl === pendingDataUrl ? existing : {}),
     fileName: pendingFileName || 'figure.png',
     dataUrl: pendingDataUrl,
     xMm: numVal('#figPosX', 10),

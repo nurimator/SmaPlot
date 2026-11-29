@@ -231,6 +231,15 @@ export interface SmpFigureItem {
   heightMm: number
   absolutePos?: boolean
   aspectRatio?: number
+  smpBinary?: string
+  smpBinaryName?: string
+  smpPixelWidth?: number
+  smpPixelHeight?: number
+  smpSizeLine?: string
+  smpRecordLine?: string
+  smpDataHeaderRest?: string
+  smpDataOrder?: number
+  legendOrder?: number
 }
 
 export interface AnalyzeLastConfig {
