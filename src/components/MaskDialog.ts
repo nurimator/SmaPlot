@@ -1,5 +1,5 @@
 import type { SmpMaskRegion } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { getCanvasZoom } from '../utils/canvasZoom.ts'
 import { formatSmpMasks, parseSmpMasks } from '../utils/smpSeriesSpec.ts'
 import { showDataManagerForLegend } from './DataManager.ts'
@@ -315,6 +315,7 @@ export function showMaskDialog(overlayEl: HTMLElement, svg: SVGSVGElement): void
   }
   renderMaskList()
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
 }
 
 export function hideMaskDialog(overlayEl: HTMLElement): void {

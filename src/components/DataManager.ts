@@ -1,5 +1,5 @@
 import type { Dataset } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { createSeriesIcon } from './plot/symbols.ts'
 import { datasetIdentifier } from './plot/dataset.ts'
 
@@ -374,6 +374,7 @@ export function showDataManagerDialog(
   const delBtn = overlayEl.querySelector<HTMLElement>('#closeDMBtn')
   if (delBtn) delBtn.style.display = ''
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
 }
 
 export function showDataManagerForLegend(
@@ -387,6 +388,7 @@ export function showDataManagerForLegend(
   const okBtn = overlayEl.querySelector<HTMLElement>('#dmOkBtn')
   if (okBtn) okBtn.textContent = 'Insert'
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
 }
 
 export function showDataManagerForViewSwitch(
@@ -410,6 +412,7 @@ export function showDataManagerForViewSwitch(
   const okBtn = overlayEl.querySelector<HTMLElement>('#dmOkBtn')
   if (okBtn) okBtn.textContent = 'OK'
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
 }
 
 export function hideDataManagerDialog(overlayEl: HTMLElement): void {

@@ -1,8 +1,10 @@
 import type { SmpFigureItem } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
+import { showNotice } from './Notice.ts'
 import {
   clearObjectSelection,
+  computeVisiblePlotCenterMm,
   ensureSmpDoc,
   getAllPlotSvgs,
   getSelectedPlotSvg,
@@ -75,7 +77,7 @@ function loadImageFile(file: File): void {
 function saveFigure(): boolean {
   if (!currentSvg) return false
   if (!pendingDataUrl) {
-    alert('Please select an image file first.')
+    showNotice('Figure', 'Please select an image file first.')
     return false
   }
   const doc = ensureSmpDoc(currentSvg)
@@ -108,6 +110,7 @@ export function initFigureDialog(overlayEl: HTMLElement): void {
   const dialogEl = overlayEl.querySelector<HTMLElement>('#figureDialog')
   const headerEl = overlayEl.querySelector<HTMLElement>('.dialog-header')
   if (dialogEl && headerEl) makeDraggable(dialogEl, headerEl)
+  bindDialogEnterSubmit(overlayEl, '#figOkBtn')
 
   const fileInput = overlayEl.querySelector<HTMLInputElement>('#figFileInput')
   const wInput = overlayEl.querySelector<HTMLInputElement>('#figWidth')
@@ -169,7 +172,7 @@ export function showFigureDialog(overlayEl: HTMLElement, figureIdx = -1, svg?: S
   const graphArea = document.querySelector<HTMLElement>('.graph-area')
   const resolved = svg || getSelectedPlotSvg() || (graphArea ? getAllPlotSvgs(graphArea)[0] : null)
   if (!resolved) {
-    alert('No plot available in workspace.')
+    showNotice('Figure', 'No plot available in workspace.')
     return
   }
   currentSvg = resolved
@@ -201,17 +204,22 @@ export function showFigureDialog(overlayEl: HTMLElement, figureIdx = -1, svg?: S
     pendingDataUrl = ''
     pendingFileName = ''
     naturalAspect = 4 / 3
+    const center = computeVisiblePlotCenterMm(resolved)
+    const defW = 40
+    const defH = 30
     if (nameEl) nameEl.value = ''
-    if (xEl) xEl.value = '10'
-    if (yEl) yEl.value = '10'
-    if (wEl) wEl.value = '40'
-    if (hEl) hEl.value = '30'
+    if (xEl) xEl.value = String(Number(Math.max(2, center.xMm - defW / 2).toFixed(1)))
+    if (yEl) yEl.value = String(Number(Math.max(2, center.yMm - defH / 2).toFixed(1)))
+    if (wEl) wEl.value = String(defW)
+    if (hEl) hEl.value = String(defH)
     if (absEl) absEl.checked = false
     if (delBtn) delBtn.style.display = 'none'
   }
 
   updatePreview()
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#figureDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
 }
 
 export function hideFigureDialog(overlayEl: HTMLElement): void {

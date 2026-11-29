@@ -24,7 +24,7 @@ export {
   startPlotDrag,
 } from './drag.ts'
 export type { GroupDragItem } from './drag.ts'
-export { getSelectableObjects, hitTestAxisArea, hitTestGraph, isInsidePlotArea } from './hitTest.ts'
+export { getSelectableObjects, hitTestAxisArea, hitTestAxisTitleMargin, hitTestGraph, isInsidePlotArea } from './hitTest.ts'
 export { renderLegend } from './legend.ts'
 export {
   addDatasetToPlot,
@@ -59,6 +59,7 @@ export {
   hasObjectClipboard,
   isMultiSelected,
   isObjectSelected,
+  nudgeSelectedObjects,
   pasteClipboardObjects,
   reorderSelectedObjects,
   setLastSelectedPlotSvg,
@@ -80,6 +81,7 @@ export {
   canClearAxis,
   captureWorkspaceDigest,
   clearPlotScale,
+  computeVisiblePlotCenterMm,
   ensureSmpDoc,
   exportPlotToSmpDoc,
   getAllPlotSvgs,

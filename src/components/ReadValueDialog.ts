@@ -10,7 +10,7 @@ import {
 } from './plot/index.ts'
 import { getPlotValueScales } from './plot/smpDoc.ts'
 import { parseSmpMasks } from '../utils/smpSeriesSpec.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 function getProcForSvg(svg: SVGSVGElement | null, dataset: Dataset): Dataset {
   const doc = svg ? getPlotSmpDoc(svg) : undefined
@@ -619,6 +619,7 @@ export function showReadValueDialog(
   document.addEventListener('keydown', keydownListener)
 
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
   const dialogEl = overlayEl.querySelector<HTMLElement>('#readValueDialog')
   if (dialogEl && !window.matchMedia('(max-width: 640px)').matches) {
     const dialogW = dialogEl.offsetWidth || 320

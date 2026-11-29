@@ -48,6 +48,58 @@ export function getSvgRectForSmpDoc(doc: SmpPlotDoc): {
   return { svgLeft, svgTop, svgWidth, svgHeight }
 }
 
+export function computeVisiblePlotCenterMm(svg: SVGSVGElement): {
+  xMm: number
+  yMm: number
+  docWidthMm: number
+  docHeightMm: number
+} {
+  const doc = svgSmpDocMap.get(svg)
+  const docWidthMm = ((doc?.width || 14000) / 100) || 140
+  const docHeightMm = ((doc?.height || 10000) / 100) || 100
+  const fallback = {
+    xMm: Number((docWidthMm / 2).toFixed(1)),
+    yMm: Number((docHeightMm / 2).toFixed(1)),
+    docWidthMm,
+    docHeightMm,
+  }
+
+  const svgRect = svg.getBoundingClientRect()
+  const svgW = svg.clientWidth || parseFloat(svg.style.width) || 400
+  const svgH = svg.clientHeight || parseFloat(svg.style.height) || 300
+  if (svgRect.width <= 0 || svgRect.height <= 0 || svgW <= 0 || svgH <= 0) return fallback
+
+  const scaleX = svgRect.width / svgW
+  const scaleY = svgRect.height / svgH
+  const plotL = svgRect.left + PLOT_MARGIN.l * scaleX
+  const plotR = svgRect.right - PLOT_MARGIN.r * scaleX
+  const plotT = svgRect.top + PLOT_MARGIN.t * scaleY
+  const plotB = svgRect.bottom - PLOT_MARGIN.b * scaleY
+  if (plotR <= plotL || plotB <= plotT) return fallback
+
+  const wsEl = document.querySelector<HTMLElement>('.workspace-grid')
+  const wsRect = wsEl?.getBoundingClientRect()
+  const viewL = wsRect ? Math.max(0, wsRect.left) : 0
+  const viewR = wsRect ? Math.min(window.innerWidth, wsRect.right) : window.innerWidth
+  const viewT = wsRect ? Math.max(0, wsRect.top) : 0
+  const viewB = wsRect ? Math.min(window.innerHeight, wsRect.bottom) : window.innerHeight
+
+  const visL = Math.max(plotL, viewL)
+  const visR = Math.min(plotR, viewR)
+  const visT = Math.max(plotT, viewT)
+  const visB = Math.min(plotB, viewB)
+  if (visR - visL < 16 || visB - visT < 16) return fallback
+
+  const cxRatio = Math.max(0.08, Math.min(0.92, ((visL + visR) / 2 - plotL) / (plotR - plotL)))
+  const cyRatio = Math.max(0.08, Math.min(0.92, ((visT + visB) / 2 - plotT) / (plotB - plotT)))
+  return {
+    xMm: Number((cxRatio * docWidthMm).toFixed(1)),
+    yMm: Number((cyRatio * docHeightMm).toFixed(1)),
+    docWidthMm,
+    docHeightMm,
+  }
+}
+
 export function setPlotSmpMeta(svg: SVGSVGElement, meta: SmpMetadata): void {
   svgSmpMetaMap.set(svg, meta)
 }
@@ -523,6 +575,24 @@ export function hasIndependentRAxis(svg: SVGSVGElement): boolean {
   return !synced
 }
 
+export function refreshSyncedSecondaryAxes(doc: SmpPlotDoc): void {
+  const copyRange = (src: SmpAxisSpec, dst: SmpAxisSpec): void => {
+    dst.min = src.min
+    dst.max = src.max
+    dst.step = src.step
+    dst.subDivs = src.subDivs
+    dst.autoStep = src.autoStep
+    dst.logScale = src.logScale
+    dst.scaleType = src.scaleType
+  }
+  if (doc.axisTop && doc.syncWithU !== false && doc.axisX.isSynced !== false && doc.axisTop.isSynced !== false) {
+    copyRange(doc.axisX, doc.axisTop)
+  }
+  if (doc.axisRight && doc.syncWithR !== false && doc.axisY.isSynced !== false && doc.axisRight.isSynced !== false) {
+    copyRange(doc.axisY, doc.axisRight)
+  }
+}
+
 export function canClearAxis(kind: 'u' | 'r', specificSvg?: SVGSVGElement | null): boolean {
   const targets = getTargetPlotSvgs(specificSvg)
   if (targets.length === 0) return false
@@ -713,7 +783,7 @@ export function makeDefaultPlotDoc(svg: SVGSVGElement): SmpPlotDoc {
   const width = Math.round(frameWidth / SMP_SCALE)
   const height = Math.round(frameHeight / SMP_SCALE)
 
-  const defaultAxis = (): SmpAxisSpec => ({
+  const defaultAxis = (shiftRight = 0, shiftDown = 0): SmpAxisSpec => ({
     min: 0,
     max: 10,
     step: 2,
@@ -725,6 +795,8 @@ export function makeDefaultPlotDoc(svg: SVGSVGElement): SmpPlotDoc {
     insideTicks: true,
     fontFamily: 'Times New Roman',
     fontWeight: 400,
+    shiftRight,
+    shiftDown,
   })
 
   return {
@@ -734,8 +806,13 @@ export function makeDefaultPlotDoc(svg: SVGSVGElement): SmpPlotDoc {
     width,
     height,
     datasets: [],
-    axisX: defaultAxis(),
-    axisY: defaultAxis(),
+    axisX: defaultAxis(0, 1),
+    axisY: defaultAxis(-1, 0),
+    axisTop: { ...defaultAxis(0, -1), showLabels: false, isSynced: true },
+    axisRight: { ...defaultAxis(1, 0), showLabels: false, isSynced: true },
+    syncWithU: true,
+    syncWithR: true,
+    mergeZeroLabels: true,
     legendItems: [],
     annotationLines: [],
   }

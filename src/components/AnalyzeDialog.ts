@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, flashButtonFeedback, makeDraggable } from '../utils/draggable.ts'
 import {
   buildAnalyzeResultText,
   copyAnalyzeResults,
@@ -283,10 +283,12 @@ export function initAnalyzeDialog(overlayEl: HTMLElement): void {
     refreshDatasetSelect(overlayEl)
     refreshResult(overlayEl)
   })
-  q<HTMLButtonElement>(overlayEl, '#analyzeCopyBtn')?.addEventListener('click', () => {
+  const copyBtn = q<HTMLButtonElement>(overlayEl, '#analyzeCopyBtn')
+  copyBtn?.addEventListener('click', () => {
     if (!currentSvg) return
     void copyAnalyzeResults(currentSvg).then((text) => {
       setStatus(overlayEl, `Copied ${text.split('\n').length} line(s) to clipboard.`)
+      flashButtonFeedback(copyBtn)
     })
   })
   overlayEl.addEventListener('mousedown', (e) => {
@@ -298,6 +300,8 @@ export function showAnalyzeDialog(overlayEl: HTMLElement, tab: AnalyzeTab = 'fit
   currentSvg = svg && document.body.contains(svg) ? svg : resolveAnalyzeSvg()
   if (!currentSvg) return
   overlayEl.style.display = ''
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#analyzeDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
   refreshDatasetSelect(overlayEl)
   refreshResult(overlayEl)
   setStatus(overlayEl, '')

@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 let saveAsOverlayEl: HTMLElement | null = null
 let resolver: ((fileName: string | null) => void) | null = null
@@ -64,6 +64,7 @@ export function showSaveAsDialog(defaultName: string = 'untitled.SMP'): Promise<
     inputEl.value = defaultName
   }
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
 
   if (inputEl) {
     inputEl.focus()
@@ -172,6 +173,7 @@ export function showSaveDataDialog(defaultBaseName: string): Promise<SaveDataRes
     inputEl.value = `${cleanBase}.txt`
   }
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
   if (inputEl) {
     inputEl.focus()
     inputEl.setSelectionRange(0, cleanBase.length)

@@ -1,5 +1,5 @@
 import type { Dataset, PlotVisualOptions } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { parseDatasetContent } from '../utils/dataset.ts'
 import {
   addDatasetToPlot,
@@ -771,6 +771,7 @@ export function showPropertyDialogForNewData(
 
   setPropertyDialogTarget(null)
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
   renderSamplePreview(overlayEl)
   focusPropCell(overlayEl, 0, 0)
 }
@@ -880,6 +881,7 @@ export function showPropertyDialog(
     if (svg) updatePlotVisual(svg)
   }
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
   renderSamplePreview(overlayEl)
 }
 

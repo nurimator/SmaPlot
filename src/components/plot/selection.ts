@@ -750,6 +750,19 @@ export function alignSelectedObjects(mode: AlignMode): boolean {
   return true
 }
 
+export function nudgeSelectedObjects(dxPx: number, dyPx: number): boolean {
+  if (selectedObjects.length === 0 || (dxPx === 0 && dyPx === 0)) return false
+  const selectedPlots = new Set(selectedObjects.filter((o) => o.kind === 'plot').map((o) => o.svg))
+  const targets = selectedObjects.filter((o) => o.kind === 'plot' || !selectedPlots.has(o.svg))
+  if (targets.length === 0) return false
+  const touched = new Set<SVGSVGElement>()
+  for (const obj of targets) {
+    moveSelectableByPx(obj, dxPx, dyPx, touched)
+  }
+  touched.forEach((svg) => updatePlotVisual(svg))
+  return true
+}
+
 function reorderArrayIndices<T>(
   arr: T[],
   indices: number[],

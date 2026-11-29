@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, flashButtonFeedback, makeDraggable } from '../utils/draggable.ts'
 import { compileMathExpr } from '../utils/mathExpr.ts'
 import { getAppSettings, saveAppSettings } from '../utils/appSettings.ts'
 import { getCurrentProjectFileName } from '../utils/projectState.ts'
@@ -11,6 +11,7 @@ export function initExportDialog(overlayEl: HTMLElement, graphAreaEl: HTMLElemen
   const dialogEl = overlayEl.querySelector<HTMLElement>('#exportDialog')
   const headerEl = overlayEl.querySelector<HTMLElement>('.dialog-header')
   if (dialogEl && headerEl) makeDraggable(dialogEl, headerEl)
+  bindDialogEnterSubmit(overlayEl, '#exportConfirmBtn')
 
   const hide = () => {
     overlayEl.style.display = 'none'
@@ -48,6 +49,12 @@ export function showExportDialog(overlayEl: HTMLElement): void {
     nameEl.value = getCurrentProjectFileName().replace(/\.smp$/i, '') || 'plot'
   }
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#exportDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  if (nameEl) {
+    nameEl.focus()
+    nameEl.select()
+  }
 }
 
 // setup dialog
@@ -90,6 +97,8 @@ export function showSetupDialog(overlayEl: HTMLElement): void {
   if (ar) ar.checked = s.autoRenewColors
   if (sn) sn.value = String(s.snapMm)
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#setupDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
 }
 
 // arithmetic dialog
@@ -126,10 +135,11 @@ export function initArithmeticDialog(overlayEl: HTMLElement): void {
   overlayEl.querySelector('#closeArithmeticBtn')?.addEventListener('click', hide)
   overlayEl.querySelector('#arithCloseBtn')?.addEventListener('click', hide)
   overlayEl.querySelector('#arithCalcBtn')?.addEventListener('click', evaluate)
-  overlayEl.querySelector('#arithCopyBtn')?.addEventListener('click', () => {
+  const arithCopyBtn = overlayEl.querySelector<HTMLButtonElement>('#arithCopyBtn')
+  arithCopyBtn?.addEventListener('click', () => {
     const txt = resultEl?.textContent?.trim() || ''
     if (txt && txt !== '—' && txt !== 'Error / Overflow' && navigator.clipboard) {
-      void navigator.clipboard.writeText(txt).catch(() => {})
+      void navigator.clipboard.writeText(txt).then(() => flashButtonFeedback(arithCopyBtn)).catch(() => {})
     }
   })
   exprInput?.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -145,6 +155,8 @@ export function initArithmeticDialog(overlayEl: HTMLElement): void {
 
 export function showArithmeticDialog(overlayEl: HTMLElement): void {
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#arithmeticDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
   const exprInput = overlayEl.querySelector<HTMLInputElement>('#arithExprInput')
   if (exprInput) {
     exprInput.focus()
@@ -167,4 +179,5 @@ export function initHelpDialog(overlayEl: HTMLElement): void {
 
 export function showHelpDialog(overlayEl: HTMLElement): void {
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
 }

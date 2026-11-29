@@ -1,6 +1,6 @@
 export type ConfirmChoice = 'save' | 'dontSave' | 'cancel'
 
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 let resolver: ((choice: ConfirmChoice) => void) | null = null
 let confirmOverlay: HTMLElement | null = null
@@ -42,6 +42,7 @@ export function showConfirmDialog(message: string): Promise<ConfirmChoice> {
   const msgEl = overlayEl.querySelector<HTMLElement>('#confirmMessage')
   if (msgEl) msgEl.textContent = message
   overlayEl.style.display = 'flex'
+  bringDialogToFront(overlayEl)
   return new Promise<ConfirmChoice>((resolve) => {
     resolver = resolve
   })

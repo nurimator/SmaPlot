@@ -231,7 +231,8 @@ export function renderAxes(ctx: PlotRenderContext): void {
   const showXTicks = smpDoc?.axisX.showTicks !== false
   const showXLabels = showXTicks && (smpDoc?.axisX.showLabels !== false)
 
-  const mergeZero = !!smpDoc?.mergeZeroLabels && ctx.xMin === 0 && ctx.yMin === 0 && showXLabels
+  const mergeZero = !!smpDoc?.mergeZeroLabels && ctx.xMin === 0 && ctx.yMin === 0 && showXLabels &&
+    smpDoc?.axisY.showTicks !== false && smpDoc?.axisY.showLabels !== false
 
   const xMajIn = smpDoc?.axisX.majorIn ?? (smpDoc?.axisX.insideTicks !== false)
   const xMajOut = smpDoc?.axisX.majorOut ?? false

@@ -939,7 +939,10 @@
               <div class="tab-content active" id="tab-axis-scale">
                 <div class="axis-scale-top-row">
                   <label class="checkbox-label"><input type="checkbox" id="axisDraw" checked /> Draw</label>
-                  <label class="checkbox-label"><input type="checkbox" id="axisAutoStep" checked /> Auto step</label>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <label class="checkbox-label"><input type="checkbox" id="axisAutoStep" checked /> Auto step</label>
+                    <button type="button" class="btn btn-secondary" id="axisAutoRangeBtn" title="Auto-fit From/To range from data" style="height: 22px; padding: 0 8px; font-size: 11px;">Auto</button>
+                  </div>
                 </div>
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
@@ -1476,7 +1479,7 @@
           <select id="titleSymbolCategory" class="form-select full-width">
             <option value="all">All Categories</option>
           </select>
-          <input type="text" id="titleSymbolSearch" class="title-symbol-search" style="margin: 0;" placeholder="Search by name..." />
+          <input type="text" id="titleSymbolSearch" data-no-enter-submit class="title-symbol-search" style="margin: 0;" placeholder="Search by name..." />
         </div>
         <div class="title-symbol-grid" id="titleSymbolGrid"></div>
       </div>

@@ -1,11 +1,13 @@
 import type { SmpLegendRawObject } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { PLOT_TO_SYM_CODE, SYM_CODE_TO_PLOT } from '../utils/smpMarkerCodes.ts'
 import { bgrToHex } from '../utils/smpParser.ts'
 import { hexToBgr } from '../utils/smpExporter.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
+import { showNotice } from './Notice.ts'
 import {
   clearObjectSelection,
+  computeVisiblePlotCenterMm,
   ensureSmpDoc,
   getAllPlotSvgs,
   getSelectedPlotSvg,
@@ -191,7 +193,10 @@ function cancelMousePick(): void {
   document.body.style.cursor = ''
   window.removeEventListener('pointerdown', onPickPointerDown, true)
   window.removeEventListener('keydown', onPickKeyDown, true)
-  if (overlayRef) overlayRef.style.display = 'flex'
+  if (overlayRef) {
+    overlayRef.style.display = 'flex'
+    bringDialogToFront(overlayRef)
+  }
 }
 
 function onPickKeyDown(e: KeyboardEvent): void {
@@ -234,6 +239,7 @@ export function initDotDialog(overlayEl: HTMLElement): void {
   const dialogEl = overlayEl.querySelector<HTMLElement>('#dotDialog')
   const headerEl = overlayEl.querySelector<HTMLElement>('.dialog-header')
   if (dialogEl && headerEl) makeDraggable(dialogEl, headerEl)
+  bindDialogEnterSubmit(overlayEl, '#dotOkBtn')
 
   const propPlotSelect = document.querySelector<HTMLSelectElement>('#propPlotType')
   const dotPlotSelect = overlayEl.querySelector<HTMLSelectElement>('#dotPlotType')
@@ -280,7 +286,7 @@ export function showDotDialog(overlayEl: HTMLElement, rawObjIdx = -1, svg?: SVGS
   const graphArea = document.querySelector<HTMLElement>('.graph-area')
   const resolved = svg || getSelectedPlotSvg() || (graphArea ? getAllPlotSvgs(graphArea)[0] : null)
   if (!resolved) {
-    alert('No plot available in workspace.')
+    showNotice('Dot', 'No plot available in workspace.')
     return
   }
   currentSvg = resolved
@@ -289,11 +295,21 @@ export function showDotDialog(overlayEl: HTMLElement, rawObjIdx = -1, svg?: SVGS
   const doc = ensureSmpDoc(resolved)
   const existing = rawObjIdx >= 0 ? doc.legendRawObjects?.[rawObjIdx] : undefined
   populateFromRawObj(existing)
+  if (!existing) {
+    const center = computeVisiblePlotCenterMm(resolved)
+    const xEl = q<HTMLInputElement>('#dotPosX')
+    const yEl = q<HTMLInputElement>('#dotPosY')
+    if (xEl) xEl.value = String(center.xMm)
+    if (yEl) yEl.value = String(center.yMm)
+  }
 
   const delBtn = overlayEl.querySelector<HTMLElement>('#dotDeleteBtn')
   if (delBtn) delBtn.style.display = rawObjIdx >= 0 ? '' : 'none'
 
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#dotDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  q<HTMLInputElement>('#dotPosX')?.focus()
 }
 
 export function hideDotDialog(overlayEl: HTMLElement): void {

@@ -78,6 +78,30 @@ export function isInsidePlotArea(svg: SVGSVGElement, clientX: number, clientY: n
   return gx >= margin.l && gx <= margin.l + plotW && gy >= margin.t && gy <= margin.t + plotH
 }
 
+export function hitTestAxisTitleMargin(svg: SVGSVGElement, clientX: number, clientY: number): 'x' | 'y' | null {
+  if (svg.style.display === 'none') return null
+  const rect = svg.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  const w = svg.clientWidth || parseFloat(svg.style.width) || rect.width || 400
+  const h = svg.clientHeight || parseFloat(svg.style.height) || rect.height || 300
+  const margin = PLOT_MARGIN
+  const plotW = Math.max(10, w - margin.l - margin.r)
+  const plotH = Math.max(10, h - margin.t - margin.b)
+
+  const zoom = getCanvasZoom()
+  const gx = (clientX - rect.left) / zoom
+  const gy = (clientY - rect.top) / zoom
+
+  const frameL = margin.l
+  const frameR = margin.l + plotW
+  const frameT = margin.t
+  const frameB = margin.t + plotH
+
+  if (gy > frameB + margin.b && gy <= frameB + margin.b + 38 && gx >= frameL && gx <= frameR) return 'x'
+  if (gx >= frameL - margin.l - 38 && gx < frameL - margin.l && gy >= frameT && gy <= frameB) return 'y'
+  return null
+}
+
 export function hitTestAxisArea(svg: SVGSVGElement, clientX: number, clientY: number): 'x' | 'y' | 'u' | 'r' | null {
   const w = svg.clientWidth || parseFloat(svg.style.width) || svg.getBoundingClientRect().width || 400
   const h = svg.clientHeight || parseFloat(svg.style.height) || svg.getBoundingClientRect().height || 300

@@ -20,7 +20,7 @@ import {
   getSelectedLegendIndex,
 } from './selection.ts'
 import { isMaskingMode, isReadValueMode, isTrimmingMode } from './modes.ts'
-import { makeDefaultPlotDoc, getSvgRectForSmpDoc, setPlotSmpDoc, setPlotSmpMeta } from './smpDoc.ts'
+import { makeDefaultPlotDoc, getSvgRectForSmpDoc, refreshSyncedSecondaryAxes, setPlotSmpDoc, setPlotSmpMeta } from './smpDoc.ts'
 import { createSVGElement, hitsRectBorder, PLOT_MARGIN } from './svg.ts'
 import { datasetIdentifier } from './dataset.ts'
 import {
@@ -91,6 +91,7 @@ export function addDatasetToPlot(svg: SVGSVGElement, dataset: Dataset): Dataset 
       doc.axisX.max = baseScale.xMax
       doc.axisY.min = baseScale.yMin
       doc.axisY.max = baseScale.yMax
+      refreshSyncedSecondaryAxes(doc)
       updatePlotVisual(svg)
     }
     autoScaleSvgs.delete(svg)

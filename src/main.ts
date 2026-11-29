@@ -7,6 +7,7 @@ import { initContextMenu, hideContextMenu, showContextMenu } from './components/
 import { exportPlotRegion, getPlotExportBounds, initMarqueeExport } from './components/MarqueeExport.ts'
 import { findSelectableHitAt, initMarqueeSelect } from './components/MarqueeSelect.ts'
 import { initTrimMode } from './components/TrimMode.ts'
+import { isShapeDrawing } from './components/ShapeDraw.ts'
 import {
   addDatasetToPlot,
   alignSelectedObjects,
@@ -31,14 +32,17 @@ import {
   hasObjectClipboard,
   hitTestGraph,
   hitTestAxisArea,
+  hitTestAxisTitleMargin,
   isInsidePlotArea,
   initPlotDragListeners,
   initSelectionLayer,
   isMaskingMode,
+  isTrimmingMode,
   isObjectSelected,
   isPropertyTabMode,
   isReadValueMode,
   loadSmpProject,
+  nudgeSelectedObjects,
   pasteClipboardObjects,
   removeDatasetFromPlot,
   reorderSelectedObjects,
@@ -274,6 +278,8 @@ function finishSave(fileName: string, content: string): void {
       'Use File → Export (SVG, PNG, JPG) to save plots with inserted figures.',
       8000
     )
+  } else {
+    showNotice('Saved', fileName, 2500)
   }
 }
 
@@ -591,11 +597,22 @@ async function handlePasteData(): Promise<void> {
   showPropertyDialogForNewData(propOverlayEl, svg, text)
 }
 
+let nudgeUndoTimer: number | null = null
+const flushNudgeUndo = (): void => {
+  if (nudgeUndoTimer !== null) {
+    window.clearTimeout(nudgeUndoTimer)
+    nudgeUndoTimer = null
+    pushUndoState()
+  }
+}
+
 if (menubarEl) {
   initMenubar(menubarEl, async (action) => {
     if (action === 'undo') {
+      flushNudgeUndo()
       undo(graphAreaEl)
     } else if (action === 'redo') {
+      flushNudgeUndo()
       redo(graphAreaEl)
     } else if (action === 'delete') {
       if (deleteSelectedObjects()) pushUndoState()
@@ -927,6 +944,11 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
   const overlays = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay')).filter(
     (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
   )
+  overlays.sort((a, b) => {
+    const za = parseInt(getComputedStyle(a).zIndex, 10) || 0
+    const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0
+    return za - zb
+  })
   const topOverlay = overlays[overlays.length - 1]
   if (!topOverlay) return
   const symbolPanel = topOverlay.querySelector<HTMLElement>('#titleSymbolPanel')
@@ -959,8 +981,10 @@ async function handleToolbarAction(action: string, title: string): Promise<void>
   exitTrimMode()
 
   if (action === 'undo') {
+    flushNudgeUndo()
     undo(graphAreaEl)
   } else if (action === 'redo') {
+    flushNudgeUndo()
     redo(graphAreaEl)
   } else if (action === 'delete') {
     if (deleteSelectedObjects()) pushUndoState()
@@ -1064,21 +1088,40 @@ graphAreaEl.addEventListener('mousedown', (e) => {
 
 let lastPlotClickTime = 0
 let lastPlotClickSvg: SVGSVGElement | null = null
+let lastPlotClickZone: 'x' | 'y' | 'inside' | null = null
 graphAreaEl.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
   if (wasTouchInteractionRecent()) return
   if (isReadValueMode() || isMaskingMode() || isPropertyTabMode()) return
   const target = e.target as HTMLElement
   if (target.closest('[data-dir]')) return
-  const svg = target.closest('.plot-svg') as SVGSVGElement | null
+  let svg = target.closest('.plot-svg') as SVGSVGElement | null
+  let outerTitleAxis: 'x' | 'y' | null = null
+  if (!svg) {
+    for (const candidate of getAllPlotSvgs(graphAreaEl).reverse()) {
+      const hitAxis = hitTestAxisTitleMargin(candidate, e.clientX, e.clientY)
+      if (hitAxis) {
+        svg = candidate
+        outerTitleAxis = hitAxis
+        break
+      }
+    }
+  }
   if (!svg) return
   const now = Date.now()
-  if (now - lastPlotClickTime < 350 && lastPlotClickSvg === svg) {
+  const clickZone = outerTitleAxis ?? 'inside'
+  if (now - lastPlotClickTime < 350 && lastPlotClickSvg === svg && lastPlotClickZone === clickZone) {
     lastPlotClickTime = 0
     lastPlotClickSvg = null
+    lastPlotClickZone = null
     e.stopPropagation()
     e.preventDefault()
     setSelectedPlotSvg(svg)
+
+    if (outerTitleAxis) {
+      openAxisTitleDialog(outerTitleAxis)
+      return
+    }
 
     const axisDir = hitTestAxisArea(svg, e.clientX, e.clientY)
     if (axisDir) {
@@ -1096,6 +1139,7 @@ graphAreaEl.addEventListener('mousedown', (e) => {
   }
   lastPlotClickTime = now
   lastPlotClickSvg = svg
+  lastPlotClickZone = clickZone
 })
 
 // Initialize Plot drag & resize listeners
@@ -1409,8 +1453,14 @@ const doZoomStep = (delta: number): void => {
 initAppShortcuts({
   deleteSelectedObjects,
   pushUndoState,
-  undo: () => undo(graphAreaEl),
-  redo: () => redo(graphAreaEl),
+  undo: () => {
+    flushNudgeUndo()
+    undo(graphAreaEl)
+  },
+  redo: () => {
+    flushNudgeUndo()
+    redo(graphAreaEl)
+  },
   handleSaveProject,
   handleSaveAsProject,
   openFileDialog: () => {
@@ -1447,6 +1497,32 @@ registerShortcut({ key: 'r', ctrlOrCmd: true, shift: true }, (e) => {
   e.preventDefault()
   const svg = resolveAnalyzeSvg()
   if (svg && runAnalyzeRepeat(svg) === null) showAnalyzeDialog(analyzeOverlayEl, 'fit')
+})
+
+document.addEventListener('keydown', (e: KeyboardEvent) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  if (isReadValueMode() || isMaskingMode() || isTrimmingMode() || isShapeDrawing()) return
+  const active = document.activeElement as HTMLElement | null
+  if (active) {
+    const tag = active.tagName.toLowerCase()
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable) return
+  }
+  const hasOpenModal = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay')).some(
+    (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
+  )
+  if (hasOpenModal) return
+  const step = e.shiftKey ? 10 : 1
+  const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+  const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+  if (nudgeSelectedObjects(dx, dy)) {
+    e.preventDefault()
+    if (nudgeUndoTimer !== null) window.clearTimeout(nudgeUndoTimer)
+    nudgeUndoTimer = window.setTimeout(() => {
+      nudgeUndoTimer = null
+      pushUndoState()
+    }, 300)
+  }
 })
 registerShortcut({ key: 'f1' }, (e) => {
   e.preventDefault()

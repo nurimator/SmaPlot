@@ -1,8 +1,8 @@
 import type { SmpLegendItem } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { pushSheetHeight, unpushSheetHeight } from '../utils/sheetSwipe.ts'
 import { smpToUnicode, SYMBOL_ENTRIES } from '../utils/smpSymbolMapper.ts'
-import { getPlotSmpDoc, getSelectedPlotSvg, updatePlotVisual } from './plot/index.ts'
+import { computeVisiblePlotCenterMm, getPlotSmpDoc, getSelectedPlotSvg, setObjectSelection, setSelectedPlotSvg, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 
 let currentTargetSvg: SVGSVGElement | null = null
@@ -36,6 +36,7 @@ export function initTitleDialog(overlayEl: HTMLElement): void {
   if (dialogEl && headerEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#titleOkBtn')
 
   const closeBtn = overlayEl.querySelector('#closeTitleDialogBtn')
   const cancelBtn = overlayEl.querySelector('#titleCancelBtn')
@@ -116,6 +117,8 @@ export function initTitleDialog(overlayEl: HTMLElement): void {
 
       smpDoc.legendItems.push(newItem)
       currentItemIndex = smpDoc.legendItems.length - 1
+      setSelectedPlotSvg(svg)
+      setObjectSelection([{ kind: 'legend', svg, itemIdx: currentItemIndex }])
     }
 
     updatePlotVisual(svg)
@@ -148,6 +151,13 @@ export function initTitleDialog(overlayEl: HTMLElement): void {
   })
 
   const strEl = overlayEl.querySelector<HTMLTextAreaElement>('#titleStringText')
+  strEl?.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      applyTitleOptions()
+      hide()
+    }
+  })
 
   const insertSymbolAtCursor = (char: string) => {
     if (!strEl) return
@@ -369,8 +379,30 @@ export function showTitleDialog(
         const rotVal = preset ? (preset.rotation === -90 || preset.rotation === 270 ? '90' : String(preset.rotation)) : '0'
         rotEl.value = rotVal
       }
-      if (posXEl) posXEl.value = String(preset ? preset.posX : 24)
-      if (posYEl) posYEl.value = String(preset ? preset.posY : -5)
+      if (preset) {
+        if (posXEl) posXEl.value = String(preset.posX)
+        if (posYEl) posYEl.value = String(preset.posY)
+      } else {
+        const center = computeVisiblePlotCenterMm(svg)
+        let cx = center.xMm
+        let cy = center.yMm
+        if (smpDoc) {
+          const docW = center.docWidthMm
+          const docH = center.docHeightMm
+          for (let step = 0; step < 8; step++) {
+            const clash = smpDoc.legendItems.some((it) => {
+              const ix = (it.xNorm / 10000) * docW
+              const iy = (it.yNorm / 10000) * docH
+              return Math.hypot(ix - cx, iy - cy) < 3.5
+            })
+            if (!clash) break
+            cx = Math.min(docW - 6, Number((cx + 4).toFixed(1)))
+            cy = Math.min(docH - 6, Number((cy + 4).toFixed(1)))
+          }
+        }
+        if (posXEl) posXEl.value = String(Math.round(cx))
+        if (posYEl) posYEl.value = String(Math.round(cy))
+      }
 
       const presetSize = preset ? String(preset.fontSize) : '16'
       if (sizeEl) {
@@ -403,11 +435,19 @@ export function showTitleDialog(
   autoGrowTextarea(strEl)
 
   const dialogEl = overlayEl.querySelector<HTMLElement>('#titleDialog')
-  if (dialogEl && !window.matchMedia('(max-width: 640px)').matches) {
-    const dlgW = dialogEl.offsetWidth || 520
-    const dlgH = dialogEl.offsetHeight || 350
-    dialogEl.style.left = `${Math.max(20, (window.innerWidth - dlgW) / 2)}px`
-    dialogEl.style.top = `${Math.max(20, (window.innerHeight - dlgH) / 2)}px`
+  if (dialogEl) {
+    bringDialogToFront(dialogEl)
+    if (!window.matchMedia('(max-width: 640px)').matches) {
+      const dlgW = dialogEl.offsetWidth || 520
+      const dlgH = dialogEl.offsetHeight || 350
+      dialogEl.style.left = `${Math.max(20, (window.innerWidth - dlgW) / 2)}px`
+      dialogEl.style.top = `${Math.max(20, (window.innerHeight - dlgH) / 2)}px`
+    }
+  }
+  if (strEl) {
+    strEl.focus()
+    const len = strEl.value.length
+    strEl.setSelectionRange(len, len)
   }
 }
 

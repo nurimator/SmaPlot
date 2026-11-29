@@ -1,5 +1,5 @@
 import type { SmpFrameTitle, SmpPlotDoc } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { getPlotSmpDoc, getSelectedPlotSvg, PLOT_MARGIN, SMP_SCALE, setAxisSync, syncPlotOverlay, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 
@@ -67,6 +67,7 @@ export function initFrameDialog(overlayEl: HTMLElement): void {
   if (dialogEl && headerEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#okFrameBtn')
 
   const closeBtn = overlayEl.querySelector('#closeFrameDialogBtn')
   const cancelBtn = overlayEl.querySelector('#cancelFrameBtn')
@@ -530,6 +531,18 @@ export function showFrameDialog(
   if (scaleContent) scaleContent.style.display = initialTab === 'frame-scale' ? 'block' : 'none'
 
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#frameDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  const focusEl =
+    initialTab === 'frame-title'
+      ? overlayEl.querySelector<HTMLInputElement>('#frameTitleString')
+      : initialTab === 'frame-scale'
+        ? overlayEl.querySelector<HTMLInputElement>('#frameScaleMinX')
+        : leftMarginInput
+  if (focusEl) {
+    focusEl.focus()
+    focusEl.select()
+  }
 }
 
 export function hideFrameDialog(overlayEl: HTMLElement): void {

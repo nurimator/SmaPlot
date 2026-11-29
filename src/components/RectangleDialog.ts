@@ -1,8 +1,8 @@
 import type { SmpLineAnnotation } from '../types.ts'
-import { getPlotSmpDoc, getSelectedPlotSvg, updatePlotVisual } from './plot/index.ts'
+import { computeVisiblePlotCenterMm, getPlotSmpDoc, getSelectedPlotSvg, setObjectSelection, setSelectedPlotSvg, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 import { beginShapeDraw } from './ShapeDraw.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 let currentTargetSvg: SVGSVGElement | null = null
 let currentAnnotationIndex: number = -1
@@ -74,6 +74,8 @@ export function initRectangleDialog(overlayEl: HTMLElement): void {
     } else {
       smpDoc.annotationLines.push(updatedAnnotation)
       currentAnnotationIndex = smpDoc.annotationLines.length - 1
+      setSelectedPlotSvg(svg)
+      setObjectSelection([{ kind: 'annotation', svg, annotationIdx: currentAnnotationIndex }])
     }
 
     updatePlotVisual(svg)
@@ -116,6 +118,7 @@ export function initRectangleDialog(overlayEl: HTMLElement): void {
   if (headerEl && dialogEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#rectangleOkBtn')
 }
 
 export function showRectangleDialog(
@@ -160,10 +163,13 @@ function formatNum(val: number): string {
       if (roundXEl) roundXEl.value = formatNum(aLine.roundX ?? 0)
       if (roundYEl) roundYEl.value = formatNum(aLine.roundY ?? 0)
     } else {
-      if (startXEl) startXEl.value = '70'
-      if (startYEl) startYEl.value = '50'
-      if (endXEl) endXEl.value = '90'
-      if (endYEl) endYEl.value = '20.5'
+      const center = computeVisiblePlotCenterMm(svg)
+      const halfW = Math.min(18, Math.max(8, center.docWidthMm * 0.14))
+      const halfH = Math.min(14, Math.max(6, center.docHeightMm * 0.14))
+      if (startXEl) startXEl.value = formatNum(Math.max(2, center.xMm - halfW))
+      if (startYEl) startYEl.value = formatNum(Math.max(2, center.yMm - halfH))
+      if (endXEl) endXEl.value = formatNum(Math.min(center.docWidthMm - 2, center.xMm + halfW))
+      if (endYEl) endYEl.value = formatNum(Math.min(center.docHeightMm - 2, center.yMm + halfH))
       if (faceColorEl) faceColorEl.value = '#ffffff'
       if (shadeEl) shadeEl.value = '0'
       if (shadeColorEl) shadeColorEl.value = '#000000'
@@ -176,12 +182,14 @@ function formatNum(val: number): string {
   const dialogEl = overlayEl.querySelector<HTMLElement>('#rectangleDialog')
   if (dialogEl) {
     dialogEl.style.display = ''
+    bringDialogToFront(dialogEl)
     if (!window.matchMedia('(max-width: 640px)').matches) {
       dialogEl.style.left = `${Math.max(20, (window.innerWidth - 380) / 2)}px`
       dialogEl.style.top = `${Math.max(20, (window.innerHeight - 340) / 2)}px`
     }
   }
   overlayEl.style.display = 'flex'
+  overlayEl.querySelector<HTMLInputElement>('#rectStartX')?.focus()
 }
 
 export function hideRectangleDialog(overlayEl: HTMLElement): void {

@@ -1,8 +1,8 @@
 import type { SmpAxisSpec, SmpPlotDoc } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { AXIS_SCALE_TYPE_CODES, axisScaleTypeName, computeAutoStep, computeLogAutoStep, isLogScaleType } from '../utils/scale.ts'
 import { readAxisLabelFormat, readAxisRange, writeAxisLabelFormat, writeAxisRange } from '../utils/axisLabels.ts'
-import { activeSvgs, getPlotSmpDoc, getSelectedPlotSvg, setAxisSync, updatePlotVisual } from './plot/index.ts'
+import { activeSvgs, clearPlotScale, getPlotSmpDoc, getSelectedPlotSvg, setAxisSync, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 
 type AxisTarget = 'x' | 'y' | 'u' | 'r'
@@ -49,9 +49,6 @@ function syncAxisPair(source: SmpAxisSpec, target: SmpAxisSpec): void {
   target.minorColor = source.minorColor
   target.minorStyle = source.minorStyle
 
-  target.shiftRight = source.shiftRight
-  target.shiftDown = source.shiftDown
-
   target.fontSize = source.fontSize
   target.fontFamily = source.fontFamily
   target.fontWeight = source.fontWeight
@@ -75,6 +72,7 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   if (dialogEl && headerEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#applyAxisBtn')
 
   const closeBtn = overlayEl.querySelector('#closeAxisDialogBtn')
   const cancelBtn = overlayEl.querySelector('#cancelAxisBtn')
@@ -190,13 +188,17 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
 
     if (axisAutoStep) {
       targetSpec.autoStep = axisAutoStep.checked
-      if (axisIncrement) axisIncrement.disabled = axisAutoStep.checked
     }
 
     if (targetSpec.logScale) {
-      if (targetSpec.autoStep) targetSpec.step = computeLogAutoStep(targetSpec.min, targetSpec.max).increment
-      else if (!Number.isFinite(targetSpec.step) || Math.abs(targetSpec.step) <= 0) targetSpec.step = 1
-      if (axisIncrement) axisIncrement.value = String(Math.abs(targetSpec.step))
+      if (targetSpec.autoStep) {
+        targetSpec.step = computeLogAutoStep(targetSpec.min, targetSpec.max).increment
+        if (axisIncrement) axisIncrement.value = String(Math.abs(targetSpec.step))
+      } else {
+        const typed = Math.abs(parseFloat(axisIncrement?.value ?? ''))
+        if (Number.isFinite(typed) && typed > 0) targetSpec.step = typed
+        else if (!Number.isFinite(targetSpec.step) || Math.abs(targetSpec.step) <= 0) targetSpec.step = 1
+      }
     } else if (targetSpec.autoStep) {
       const auto = computeAutoStep(targetSpec.min, targetSpec.max)
       targetSpec.step = auto.increment
@@ -351,21 +353,28 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
         const autoSt = computeAutoStep(minVal, maxVal)
         if (axisIncrement) {
           axisIncrement.value = String(autoSt.increment)
-          axisIncrement.disabled = true
         }
         if (axisDivision) {
           axisDivision.value = String(autoSt.division)
         }
       }
-    } else if (axisIncrement) {
-      axisIncrement.disabled = false
     }
     applyAxisOptions()
   })
 
+  overlayEl.querySelector<HTMLButtonElement>('#axisAutoRangeBtn')?.addEventListener('click', () => {
+    const svg = currentTargetSvg || getSelectedPlotSvg()
+    if (!svg) return
+    const doc = getPlotSmpDoc(svg)
+    const syncedU = currentAxisTarget === 'u' && !!doc && doc.syncWithU !== false && doc.axisTop?.isSynced !== false
+    const syncedR = currentAxisTarget === 'r' && !!doc && doc.syncWithR !== false && doc.axisRight?.isSynced !== false
+    clearPlotScale(syncedU ? 'x' : syncedR ? 'y' : currentAxisTarget, svg)
+    showAxisDialog(overlayEl, currentAxisTarget, svg)
+    pushUndoState()
+  })
+
   axisIncrement?.addEventListener('input', () => {
     if (axisAutoStep) axisAutoStep.checked = false
-    if (axisIncrement) axisIncrement.disabled = false
     applyAxisOptions()
   })
 
@@ -466,20 +475,19 @@ export function showAxisDialog(
       const axisAddPlusSign = overlayEl.querySelector<HTMLInputElement>('#axisAddPlusSign')
       const axisMergeZeroLabels = overlayEl.querySelector<HTMLInputElement>('#axisMergeZeroLabels')
 
+      const rangeSpec = isSynced && axisType === 'u' ? smpDoc.axisX : isSynced && axisType === 'r' ? smpDoc.axisY : spec
+
       if (axisSync) axisSync.checked = isSynced
       axisTypeInputs.forEach((input) => { input.checked = false })
-      const typeInput = axisTypeInputs.find((input) => input.value === axisScaleTypeName(spec.scaleType, spec.logScale))
+      const typeInput = axisTypeInputs.find((input) => input.value === axisScaleTypeName(rangeSpec.scaleType, rangeSpec.logScale))
       if (typeInput) typeInput.checked = true
       if (axisDraw) axisDraw.checked = spec.showTicks !== false
 
-      if (axisFrom) axisFrom.value = String(spec.min)
-      if (axisTo) axisTo.value = String(spec.max)
-      if (axisAutoStep) axisAutoStep.checked = spec.autoStep ?? false
-      if (axisIncrement) {
-        axisIncrement.value = String(Math.abs(spec.step))
-        axisIncrement.disabled = spec.autoStep ?? false
-      }
-      if (axisDivision) axisDivision.value = String(spec.subDivs || 5)
+      if (axisFrom) axisFrom.value = String(rangeSpec.min)
+      if (axisTo) axisTo.value = String(rangeSpec.max)
+      if (axisAutoStep) axisAutoStep.checked = rangeSpec.autoStep ?? false
+      if (axisIncrement) axisIncrement.value = String(Math.abs(rangeSpec.step))
+      if (axisDivision) axisDivision.value = String(rangeSpec.subDivs || 5)
 
       if (axisMajorIn) axisMajorIn.checked = spec.majorIn ?? (spec.insideTicks !== false)
       if (axisMajorOut) axisMajorOut.checked = spec.majorOut ?? false
@@ -551,6 +559,13 @@ export function showAxisDialog(
   }
 
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#axisDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  const fromEl = overlayEl.querySelector<HTMLInputElement>('#axisFrom')
+  if (fromEl && overlayEl.querySelector('#tab-axis-scale')?.classList.contains('active')) {
+    fromEl.focus()
+    fromEl.select()
+  }
 }
 
 export function hideAxisDialog(overlayEl: HTMLElement): void {
