@@ -18,6 +18,17 @@ export interface PlotVisualOptions {
   yColumn?: number
   axisX?: 'x' | 'u'
   axisY?: 'y' | 'r'
+  errorBarX?: number
+  errorBarY?: number
+  barOrigin?: number
+}
+
+export interface SmpMaskRegion {
+  seriesIndex: number
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
 }
 
 export interface SmpUserFunction {
@@ -170,6 +181,8 @@ export interface SmpAxisSpec {
   rawMinorTickPad?: string
   charset?: number
   labelColorCode?: string
+  hasLabelFormula?: boolean
+  labelFormula?: string
 }
 
 export interface SmpLineAnnotation {
@@ -209,6 +222,26 @@ export interface SmpLegendRawObject {
   legendOrder: number
 }
 
+export interface SmpFigureItem {
+  fileName: string
+  dataUrl: string
+  xMm: number
+  yMm: number
+  widthMm: number
+  heightMm: number
+  absolutePos?: boolean
+  aspectRatio?: number
+  smpBinary?: string
+  smpBinaryName?: string
+  smpPixelWidth?: number
+  smpPixelHeight?: number
+  smpSizeLine?: string
+  smpRecordLine?: string
+  smpDataHeaderRest?: string
+  smpDataOrder?: number
+  legendOrder?: number
+}
+
 export interface AnalyzeLastConfig {
   action: string
   srcName: string
@@ -224,6 +257,7 @@ export interface SmpPlotDoc {
   rawMarker?: string
   masksLines?: string[]
   legendRawObjects?: SmpLegendRawObject[]
+  figures?: SmpFigureItem[]
   left: number
   top: number
   width: number

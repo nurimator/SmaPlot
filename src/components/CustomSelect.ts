@@ -1,6 +1,7 @@
 import { createSVGElement } from './plot/svg.ts'
 import { createSeriesSymbol, createArrowShapeSymbol } from './plot/symbols.ts'
 import { DIAMOND_FAMILY, TRIANGLE_FAMILY } from '../utils/smpMarkerCodes.ts'
+import { getTopDialogZIndex } from '../utils/draggable.ts'
 
 interface OpenPopup {
   popup: HTMLElement
@@ -116,6 +117,7 @@ function openCustomSelect(
 ): void {
   closeCustomSelect()
   buildPopupItems(select, popup)
+  popup.style.zIndex = String(Math.max(5000, getTopDialogZIndex() + 20))
   popup.classList.add('open')
   positionPopup(popup, button)
   openPopup = { popup, button, select, focusIndex: select.selectedIndex }
@@ -133,6 +135,7 @@ function openCustomCombobox(
   closeCustomSelect()
   const curVal = input.value.trim()
   buildPopupItems(select, popup, curVal)
+  popup.style.zIndex = String(Math.max(5000, getTopDialogZIndex() + 20))
   popup.classList.add('open')
   positionPopup(popup, combobox)
   const items = Array.from(popup.querySelectorAll<HTMLElement>('.custom-select-item'))
@@ -265,7 +268,10 @@ export function initCustomSelects(scope: ParentNode = document): void {
         }
       })
       document.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key === 'Escape') closeCustomSelect()
+        if (e.key === 'Escape' && openPopup) {
+          e.preventDefault()
+          closeCustomSelect()
+        }
       })
       document.addEventListener('scroll', (e: Event) => {
         if (!openPopup) return

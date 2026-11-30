@@ -1,6 +1,14 @@
 import type { Dataset } from '../../types.ts'
-import { createValueScale, niceAxisBounds, niceLogAxisBounds, resolveAxisStep } from '../../utils/scale.ts'
-import { renderAnnotations, renderDotObjects } from './annotations.ts'
+import {
+  axisScaleKind,
+  createValueScale,
+  niceAxisBounds,
+  niceLogAxisBounds,
+  resolveAxisStep,
+} from '../../utils/scale.ts'
+import { readAxisRange } from '../../utils/axisLabels.ts'
+import { parseSmpMasks } from '../../utils/smpSeriesSpec.ts'
+import { renderAnnotations, renderDotObjects, renderFigureObjects } from './annotations.ts'
 import { renderAxes } from './axes.ts'
 import { renderPlotCrossbar } from './crossbar.ts'
 import { getProcessedDataset } from './dataset.ts'
@@ -30,9 +38,17 @@ export function drawPlot(
   const h = explicitH || svg.clientHeight || parseFloat(svg.style.height) || 300
   if (w <= 0 || h <= 0) return
 
-  const processedDatasets: Dataset[] = datasets.map((ds) => getProcessedDataset(ds))
   const smpDoc = svgSmpDocMap.get(svg)
   const smpMeta = svgSmpMetaMap.get(svg)
+  const masks = parseSmpMasks(smpDoc?.masksLines)
+  const processedDatasets: Dataset[] = datasets.map((ds, idx) =>
+    getProcessedDataset(ds, {
+      constants: smpDoc?.analyzeConstants,
+      plotDatasets: datasets,
+      masks,
+      seriesIndex: idx,
+    })
+  )
   const xLogScale = smpDoc?.axisX.logScale === true
   const yLogScale = smpDoc?.axisY.logScale === true
 
@@ -139,16 +155,16 @@ export function drawPlot(
   const yStep = yStepResult.increment
   const autoSubDivsX: number | null = xStepResult.automatic ? xStepResult.division : null
   const autoSubDivsY: number | null = yStepResult.automatic ? yStepResult.division : null
-  const xValueScale = createValueScale(xMin, xMax, margin.l, margin.l + plotW, xLogScale ? 'log' : 'linear')
-  const yValueScale = createValueScale(yMin, yMax, margin.t + plotH, margin.t, yLogScale ? 'log' : 'linear')
+  const xValueScale = createValueScale(xMin, xMax, margin.l, margin.l + plotW, axisScaleKind(smpDoc?.axisX.scaleType, xLogScale))
+  const yValueScale = createValueScale(yMin, yMax, margin.t + plotH, margin.t, axisScaleKind(smpDoc?.axisY.scaleType, yLogScale))
   const uSpec = !syncWithU && smpDoc?.axisTop ? smpDoc.axisTop : smpDoc?.axisX
   const rSpec = !syncWithR && smpDoc?.axisRight ? smpDoc.axisRight : smpDoc?.axisY
   const uMin = uSpec?.min ?? xMin
   const uMax = uSpec?.max ?? xMax
   const rMin = rSpec?.min ?? yMin
   const rMax = rSpec?.max ?? yMax
-  const uValueScale = createValueScale(uMin, uMax, margin.l, margin.l + plotW, uSpec?.logScale ? 'log' : 'linear')
-  const rValueScale = createValueScale(rMin, rMax, margin.t + plotH, margin.t, rSpec?.logScale ? 'log' : 'linear')
+  const uValueScale = createValueScale(uMin, uMax, margin.l, margin.l + plotW, axisScaleKind(uSpec?.scaleType, uSpec?.logScale))
+  const rValueScale = createValueScale(rMin, rMax, margin.t + plotH, margin.t, axisScaleKind(rSpec?.scaleType, rSpec?.logScale))
   const sx = xValueScale.valueToPixel
   const sy = yValueScale.valueToPixel
   const su = uValueScale.valueToPixel
@@ -196,23 +212,39 @@ export function drawPlot(
   const showUTicks = !isAxisOnly && !isFramePlain && (smpDoc?.axisTop?.showTicks ?? showXTicks)
   const showRTicks = !isAxisOnly && !isFramePlain && (smpDoc?.axisRight?.showTicks ?? showYTicks)
 
+  const xRange = readAxisRange(smpDoc?.axisX)
+  const yRange = readAxisRange(smpDoc?.axisY)
+  const uRange = readAxisRange(uSpec)
+  const rRange = readAxisRange(rSpec)
+
+  const xEdgeLo = margin.l + xRange.startRatio * plotW
+  const xEdgeHi = margin.l + xRange.endRatio * plotW
+  const uEdgeLo = margin.l + uRange.startRatio * plotW
+  const uEdgeHi = margin.l + uRange.endRatio * plotW
+  const yEdgeBot = margin.t + plotH - yRange.startRatio * plotH
+  const yEdgeTop = margin.t + plotH - yRange.endRatio * plotH
+  const rEdgeBot = margin.t + plotH - rRange.startRatio * plotH
+  const rEdgeTop = margin.t + plotH - rRange.endRatio * plotH
+
   if (isAxisOnly) {
     const xLo = Math.min(xMin, xMax)
-    const xHi = Math.max(xMin, xMax)
     const yLo = Math.min(yMin, yMax)
-    const yHi = Math.max(yMin, yMax)
     const zeroY = sy(0)
-    const axisYPos = yLo <= 0 && yHi >= 0 ? zeroY : yLo > 0 ? margin.t + plotH : margin.t
+    const axisYPos = xRange.crossPos >= 0
+      ? margin.t + plotH - (Math.min(10000, xRange.crossPos) / 10000) * plotH
+      : (yValueScale.contains(0) ? zeroY : yLo > 0 ? margin.t + plotH : margin.t)
     const zeroX = sx(0)
-    const axisXPos = xLo <= 0 && xHi >= 0 ? zeroX : xLo > 0 ? margin.l : margin.l + plotW
+    const axisXPos = yRange.crossPos >= 0
+      ? margin.l + (Math.min(10000, yRange.crossPos) / 10000) * plotW
+      : (xValueScale.contains(0) ? zeroX : xLo > 0 ? margin.l : margin.l + plotW)
 
-    if (showYTicks) drawEdge(axisXPos, margin.t, axisXPos, margin.t + plotH)
-    if (showXTicks) drawEdge(margin.l, axisYPos, margin.l + plotW, axisYPos)
+    if (showYTicks) drawEdge(axisXPos, yEdgeTop, axisXPos, yEdgeBot)
+    if (showXTicks) drawEdge(xEdgeLo, axisYPos, xEdgeHi, axisYPos)
   } else {
-    if (showYTicks) drawEdge(margin.l, margin.t, margin.l, margin.t + plotH)
-    if (showXTicks) drawEdge(margin.l, margin.t + plotH, margin.l + plotW, margin.t + plotH)
-    if (showUTicks) drawEdge(margin.l, margin.t, margin.l + plotW, margin.t)
-    if (showRTicks) drawEdge(margin.l + plotW, margin.t, margin.l + plotW, margin.t + plotH)
+    if (showYTicks) drawEdge(margin.l, yEdgeTop, margin.l, yEdgeBot)
+    if (showXTicks) drawEdge(xEdgeLo, margin.t + plotH, xEdgeHi, margin.t + plotH)
+    if (showUTicks) drawEdge(uEdgeLo, margin.t, uEdgeHi, margin.t)
+    if (showRTicks) drawEdge(margin.l + plotW, rEdgeTop, margin.l + plotW, rEdgeBot)
   }
 
   const clipId = `plot-clip-${Math.random().toString(36).substring(2, 9)}`
@@ -274,6 +306,7 @@ export function drawPlot(
   renderAxes(ctx)
   renderSeries(ctx)
   renderAnnotations(ctx)
+  renderFigureObjects(ctx)
   renderDotObjects(ctx)
   renderLegend(ctx)
 

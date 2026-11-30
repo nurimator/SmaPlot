@@ -30,32 +30,30 @@ The practical bridge is the **native `.SMP` format**. SmaPlot can import existin
 
 ## Features
 
-- **Multi-plot SVG workspace.** Create multiple plots, drag, resize, and group-move them; marquee multi-select of boxes, labels, legends, and annotation lines/arrows.
-- **4-axis system.** Independent X, Y, Top, and Right axes with configurable min/max, step, subdivisions, and font options; linear and log scales.
-- **Analysis & fitting.** Least-squares variants, user-function Levenberg–Marquardt fits, splines, Gauss-Lorentz, peak detection, FFT and smoothing, with results added as derived datasets.
-- **Series & legend management.** Per-series color, original file path, and X/Y math transforms, with an editable legend, 46 marker types and step markers.
-- **Annotations.** Line and arrow annotations with a dedicated dialog.
-- **Title / text editor.** Edit plot text items (string, rotation, position in mm, size, font family, style, alignment) for legends and labels.
-- **Data Manager.** Load `.SMA` / `.TXT` datasets with automatic naming/coloring by filename and `x`/`y` math expression transforms (`evaluateMathExpr`).
+- **Multi-plot SVG workspace.** Create multiple plots, drag, resize, and group-move them; marquee and `Ctrl`/`Shift` multi-select of plots, legends, dots, figures, and annotations, with clipboard (copy/cut/paste/duplicate), align/distribute, z-order reordering, arrow-key nudging, and Display All / Display One modes.
+- **4-axis system.** Independent X, Y, Top, and Right axes with linear, log, and inverse scales, partial-range and crossing-point placement, Auto Range, configurable min/max/step/subdivisions/label formats/fonts, and cross-graph axis linking.
+- **Analysis, fitting & calculator.** Least-squares polynomial (degree 0–9 with fixed-point constraints), exponential, log, power, and user-function Levenberg–Marquardt fits, splines, Gauss-Lorentz, peak detection, FFT / IFFT, smoothing, and a built-in Scientific Calculator (`F3`) with plot constants `a`–`i`.
+- **Series, masks & legend management.** Dual-axis (`U`/`R`) binding, 46 marker types, step markers, vertical/horizontal bar plots, hatch fills, symmetric/asymmetric X & Y error bars, interactive data masking (`[MASKS]`), and rich legend markup (subscripts, superscripts, underline/overline, inline fonts, and series macros).
+- **Annotations, dots & figures.** Arrows, measure lines, rectangles, standalone Dot objects, and embedded raster/SVG figures with binary BMP24 round-trip support for Sma4Win.
+- **Title / text editor.** Edit plot text items (string, rotation, position in mm, size, font family, style, alignment) with an Insert Symbol glyph picker.
+- **Editable data table & Data Manager.** Load `.SMA` / `.TXT` / `.CSV` datasets, edit values directly in a multi-column table, create or save data files, and apply `x`/`y` math expression transforms (`evaluateMathExpr`).
+- **Unified snapping & customizable settings.** Snap plots, legends, figures, dots, and annotations to each other, frame centers, page edges, and the configurable canvas grid with live guide lines; customize grid density/colors, snapping, nudge step, export defaults, and figure format in Settings.
 - **Canvas zoom & pan.** Ctrl/Cmd + wheel zoom; panning via two-finger trackpad scroll, two-finger touch drag, middle-click drag, or Space + drag; pinch-zoom and touch smoothing on the desktop variant.
-- **Installable web app.** Service-worker auto-update toggle, OS file association for `.SMP` / `.SMA` projects, and a persisted recent-files list (`localStorage`).
-- **Unsaved-change tracking.** A ` *` marker in the title bar, save prompts before opening another project, and a `beforeunload` guard.
-- **Read value.** Inspect data-point values directly via the Read Value dialog.
-- **Insert symbol.** A math & symbol glyph picker for text and legend items, a convenience not available in the original Sma4Win.
-- **Project save / export.** Save and export projects; native `.SMP` export preserving Sma4Win compatibility (CRLF line endings, 2-digit scientific exponents, `[End of Data]` markers).
+- **Installable web app.** Service-worker auto-update toggle, OS file association for `.SMP` / `.SMA` projects, persisted recent-files list (`localStorage`), unsaved-change tracking (` *` title marker, save prompts, `beforeunload` guard), and Read Value / Trim modes.
+- **Project save & export.** Native `.SMP` / `.SMA` import and export preserving Sma4Win compatibility (CRLF line endings, 2-digit scientific exponents, `[End of Data]` markers, and binary BMP figures), plus SVG, PNG, and JPG export.
 
 ## Current status & limitations
 
-> **This project is in early development (`v0.2.0`).**
+> **Current release: `v1.0.0`.**
 
-SmaPlot is functional but intentionally incomplete. Expect the following.
+SmaPlot is ready for daily scientific plotting and `.SMP` / `.SMA` project workflows. Keep the following notes in mind:
 
-- **Not yet at full Sma4Win feature parity.** Some legacy behaviors, dialogs, and export nuances may be missing or simplified.
-- **No automated tests, linter, or formatter** are configured yet. Correctness is currently verified manually via `npm run build` (TypeScript typecheck + Vite bundle) and `npm run test:compat` (SMP parse/serialize round trip).
+- **Compatibility scope.** Most Sma4Win `.SMP` / `.SMA` features are rendered and round-tripped byte-identically; any unsupported legacy records are preserved on save and reported in a non-blocking notice when opening a file.
+- **Verification.** There is no unit-test runner, linter, or formatter configured yet; builds are verified via `npm run build` (`tsc` + Vite) and `npm run test:compat` (SMP/SMA byte-level round-trip suite).
 - Native window controls and other desktop-only features are available in the desktop build. The default web build runs in any browser.
-- The UI targets a desktop-like (Sma4Win clone) experience and is not optimized for mobile.
+- The UI targets a Sma4Win-like desktop experience and is not optimized for mobile.
 
-Contributions that close these gaps are very welcome. See [Contributing](#contributing).
+Contributions are very welcome. See [Contributing](#contributing).
 
 ## Installation
 
@@ -112,7 +110,7 @@ npm run tauri:build   # build a native installer (.exe, .msi, .dmg, .deb, ...)
 2. Keep the `main` / `tauri` separation. No Tauri code on `main`, no web-only regressions on `tauri`.
 3. Run `npm run build` and ensure both the typecheck and the Vite bundle pass before opening a PR.
 
-Bug reports, feature requests, and pull requests are appreciated, especially help closing the [early-development gaps](#current-status--limitations).
+Bug reports, feature requests, and pull requests are appreciated.
 
 ## License
 

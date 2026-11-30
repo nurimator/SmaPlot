@@ -1,11 +1,11 @@
 import type { SmpFrameTitle, SmpPlotDoc } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { getPlotSmpDoc, getSelectedPlotSvg, PLOT_MARGIN, SMP_SCALE, setAxisSync, syncPlotOverlay, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 
 let currentTargetSvg: SVGSVGElement | null = null
 let initialSnapshot: SmpPlotDoc | null = null
-let populateTitleInputsFn: ((doc: SmpPlotDoc) => void) | null = null
+let populateTitleInputsFn: ((doc: SmpPlotDoc, resetZoom?: boolean) => void) | null = null
 let populateScaleInputsFn: ((doc: SmpPlotDoc) => void) | null = null
 
 function parseNum(raw: string | null | undefined, fallback: number): number {
@@ -67,6 +67,7 @@ export function initFrameDialog(overlayEl: HTMLElement): void {
   if (dialogEl && headerEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#okFrameBtn')
 
   const closeBtn = overlayEl.querySelector('#closeFrameDialogBtn')
   const cancelBtn = overlayEl.querySelector('#cancelFrameBtn')
@@ -90,6 +91,9 @@ export function initFrameDialog(overlayEl: HTMLElement): void {
   const titleStyleSelect = overlayEl.querySelector<HTMLSelectElement>('#frameTitleStyle')
   const titleAlignSelect = overlayEl.querySelector<HTMLSelectElement>('#frameTitleAlign')
   const titleColorInput = overlayEl.querySelector<HTMLInputElement>('#frameTitleColor')
+  const frameZoomInput = overlayEl.querySelector<HTMLInputElement>('#frameZoomInput')
+  let baseZoomWidth = 10000
+  let baseZoomHeight = 10000
 
   // Scale tab inputs
   const frameScaleCheckX = overlayEl.querySelector<HTMLInputElement>('#frameScaleCheckX')
@@ -126,7 +130,7 @@ export function initFrameDialog(overlayEl: HTMLElement): void {
     return smpDoc.frameTitle
   }
 
-  const populateTitleInputs = (smpDoc: SmpPlotDoc) => {
+  const populateTitleInputs = (smpDoc: SmpPlotDoc, resetZoom = false) => {
     const t = readTitleState(smpDoc)
     if (titleStringInput) titleStringInput.value = t.text
     if (titleFontSelect) titleFontSelect.value = t.fontFamily
@@ -141,7 +145,35 @@ export function initFrameDialog(overlayEl: HTMLElement): void {
     }
     if (titleAlignSelect) titleAlignSelect.value = t.align
     if (titleColorInput) titleColorInput.value = t.color
+    if (resetZoom) {
+      baseZoomWidth = smpDoc.width || 10000
+      baseZoomHeight = smpDoc.height || 10000
+      if (frameZoomInput) frameZoomInput.value = '100'
+    }
   }
+
+  frameZoomInput?.addEventListener('change', () => {
+    const svg = currentTargetSvg || getSelectedPlotSvg()
+    if (!svg) return
+    const smpDoc = getPlotSmpDoc(svg)
+    if (!smpDoc) return
+    const pct = Math.max(10, Math.min(500, parseNum(frameZoomInput.value, 100)))
+    const ratio = pct / 100
+    smpDoc.width = Math.max(1000, Math.round(baseZoomWidth * ratio))
+    smpDoc.height = Math.max(1000, Math.round(baseZoomHeight * ratio))
+    if (widthInput) widthInput.value = String(Math.round(smpDoc.width / 100))
+    if (heightInput) heightInput.value = String(Math.round(smpDoc.height / 100))
+    const frameLeft = smpDoc.left * SMP_SCALE
+    const frameTop = smpDoc.top * SMP_SCALE
+    const frameWidth = smpDoc.width * SMP_SCALE
+    const frameHeight = smpDoc.height * SMP_SCALE
+    svg.style.left = `${frameLeft - PLOT_MARGIN.l}px`
+    svg.style.top = `${frameTop - PLOT_MARGIN.t}px`
+    svg.style.width = `${frameWidth + PLOT_MARGIN.l + PLOT_MARGIN.r}px`
+    svg.style.height = `${frameHeight + PLOT_MARGIN.t + PLOT_MARGIN.b}px`
+    syncPlotOverlay(svg)
+    updatePlotVisual(svg)
+  })
 
   const applyTitleOptions = () => {
     const svg = currentTargetSvg || getSelectedPlotSvg()
@@ -447,7 +479,8 @@ function restoreSnapshot(): void {
 
 export function showFrameDialog(
   overlayEl: HTMLElement,
-  targetSvg?: SVGSVGElement | null
+  targetSvg?: SVGSVGElement | null,
+  initialTab: 'frame-props' | 'frame-title' | 'frame-scale' = 'frame-props'
 ): void {
   currentTargetSvg = targetSvg || getSelectedPlotSvg()
   const svg = currentTargetSvg
@@ -482,22 +515,34 @@ export function showFrameDialog(
   })
 
   // Populate Title inputs
-  populateTitleInputsFn?.(smpDoc)
+  populateTitleInputsFn?.(smpDoc, true)
 
   // Populate Scale inputs
   populateScaleInputsFn?.(smpDoc)
 
-  // Default active tab to Frame
+  // Set initial active tab
   const tabs = overlayEl.querySelectorAll<HTMLButtonElement>('.tab-btn')
-  tabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === 'frame-props'))
+  tabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === initialTab))
   const propsContent = overlayEl.querySelector<HTMLElement>('#tab-frame-props')
   const titleContent = overlayEl.querySelector<HTMLElement>('#tab-frame-title')
   const scaleContent = overlayEl.querySelector<HTMLElement>('#tab-frame-scale')
-  if (propsContent) propsContent.style.display = 'block'
-  if (titleContent) titleContent.style.display = 'none'
-  if (scaleContent) scaleContent.style.display = 'none'
+  if (propsContent) propsContent.style.display = initialTab === 'frame-props' ? 'block' : 'none'
+  if (titleContent) titleContent.style.display = initialTab === 'frame-title' ? 'block' : 'none'
+  if (scaleContent) scaleContent.style.display = initialTab === 'frame-scale' ? 'block' : 'none'
 
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#frameDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  const focusEl =
+    initialTab === 'frame-title'
+      ? overlayEl.querySelector<HTMLInputElement>('#frameTitleString')
+      : initialTab === 'frame-scale'
+        ? overlayEl.querySelector<HTMLInputElement>('#frameScaleMinX')
+        : leftMarginInput
+  if (focusEl) {
+    focusEl.focus()
+    focusEl.select()
+  }
 }
 
 export function hideFrameDialog(overlayEl: HTMLElement): void {

@@ -9,6 +9,7 @@ export {
   getDatasetRawMinMax,
   getProcessedDataset,
   getRawDatasetCoords,
+  invalidateDatasetCache,
   isSeriesLegendText,
 } from './dataset.ts'
 export { drawPlot, updatePlotVisual } from './drawPlot.ts'
@@ -23,13 +24,14 @@ export {
   startPlotDrag,
 } from './drag.ts'
 export type { GroupDragItem } from './drag.ts'
-export { getSelectableObjects, hitTestAxisArea, hitTestGraph, isInsidePlotArea } from './hitTest.ts'
+export { getSelectableObjects, hitTestAxisArea, hitTestAxisTitleMargin, hitTestGraph, isInsidePlotArea } from './hitTest.ts'
 export { renderLegend } from './legend.ts'
 export {
   addDatasetToPlot,
   clearAllPlots,
   createDefaultPlot,
   createPlot,
+  getNextAutoRenewColor,
   loadSmpProject,
   removeDatasetFromAllPlots,
   removeDatasetFromPlot,
@@ -37,35 +39,49 @@ export {
   setPlotFileDropHandler,
   wirePlotInteractions,
 } from './lifecycle.ts'
-export { isReadValueMode, isTrimmingMode, setReadValueMode, setTrimmingMode } from './modes.ts'
+export { isMaskingMode, isReadValueMode, isTrimmingMode, setMaskingMode, setReadValueMode, setTrimmingMode } from './modes.ts'
 export {
+  alignSelectedObjects,
   clearMarqueeSelection,
   clearObjectSelection,
+  copySelectedObjects,
+  cutSelectedObjects,
   deleteSelectedObjects,
+  duplicateSelectedObjects,
   getExplicitSelectedPlotSvg,
   getMultiSelectedSvgs,
+  getPlotDisplayMode,
   getPlotSvgFromElement,
   getSelectedAnnotationIndex,
   getSelectedLegendIndex,
   getSelectedObjects,
   getSelectedPlotSvg,
+  hasObjectClipboard,
   isMultiSelected,
   isObjectSelected,
+  nudgeSelectedObjects,
+  pasteClipboardObjects,
+  reorderSelectedObjects,
   setLastSelectedPlotSvg,
   setMarqueeSelection,
   setObjectSelection,
+  setPlotDisplayMode,
   setSelectedAnnotationIndex,
   setSelectedLegendIndex,
   setSelectedPlotSvg,
+  subscribeSelectionState,
+  syncPlotDisplayMode,
+  toggleObjectSelection,
   updateSelectionBorder,
 } from './selection.ts'
-export type { SelectableObject } from './selection.ts'
+export type { AlignMode, SelectableObject } from './selection.ts'
 export { renderSeries } from './series.ts'
 export {
   SMP_SCALE,
   canClearAxis,
   captureWorkspaceDigest,
   clearPlotScale,
+  computeVisiblePlotCenterMm,
   ensureSmpDoc,
   exportPlotToSmpDoc,
   getAllPlotSvgs,
@@ -106,7 +122,6 @@ export {
   createSVGElement,
   distToSeg,
   hitsRectBorder,
-  snapToGridThreshold,
   starPoints,
 } from './svg.ts'
 export { initSelectionLayer, requestSelectionLayerRender } from './selectionLayer.ts'

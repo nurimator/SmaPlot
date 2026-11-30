@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, flashButtonFeedback, makeDraggable } from '../utils/draggable.ts'
 import {
   buildAnalyzeResultText,
   copyAnalyzeResults,
@@ -7,6 +7,7 @@ import {
   resolveAnalyzeSvg,
   runAnalyzeClear,
   runFft,
+  runIfft,
   runFunctionDraw,
   runGaussLorentz,
   runLsFit,
@@ -202,7 +203,7 @@ function applyCurrentTab(overlay: HTMLElement): void {
   }
   if (currentTab === 'fit') {
     const model = q<HTMLSelectElement>(overlay, '#analyzeFitModel')?.value || 'linear'
-    const degree = Math.max(1, Math.min(6, Math.round(numVal(q<HTMLInputElement>(overlay, '#analyzePolyDegree'), 1))))
+    const degree = Math.max(0, Math.min(9, Math.round(numVal(q<HTMLInputElement>(overlay, '#analyzePolyDegree'), 1))))
     const division = Math.max(2, Math.min(2000, Math.round(numVal(q<HTMLInputElement>(overlay, '#analyzeFitDivision'), 101))))
     const res = runLsFit(currentSvg, srcName, model as LsKind, degree, division)
     setStatus(overlay, res ? `Applied ${model} fit → ${res.name}` : 'Fit failed (need ≥2 valid points).')
@@ -238,6 +239,9 @@ function applyCurrentTab(overlay: HTMLElement): void {
     } else if (kind === 'fft') {
       const res = runFft(currentSvg, srcName)
       setStatus(overlay, res ? `FFT → ${res.name}` : 'FFT failed.')
+    } else if (kind === 'ifft') {
+      const res = runIfft(currentSvg, srcName)
+      setStatus(overlay, res ? `IFFT → ${res.name}` : 'IFFT failed.')
     } else if (kind === 'max' || kind === 'min') {
       const text = runMaxMin(currentSvg, srcName, kind)
       setStatus(overlay, text || 'Not found.')
@@ -279,10 +283,12 @@ export function initAnalyzeDialog(overlayEl: HTMLElement): void {
     refreshDatasetSelect(overlayEl)
     refreshResult(overlayEl)
   })
-  q<HTMLButtonElement>(overlayEl, '#analyzeCopyBtn')?.addEventListener('click', () => {
+  const copyBtn = q<HTMLButtonElement>(overlayEl, '#analyzeCopyBtn')
+  copyBtn?.addEventListener('click', () => {
     if (!currentSvg) return
     void copyAnalyzeResults(currentSvg).then((text) => {
       setStatus(overlayEl, `Copied ${text.split('\n').length} line(s) to clipboard.`)
+      flashButtonFeedback(copyBtn)
     })
   })
   overlayEl.addEventListener('mousedown', (e) => {
@@ -294,6 +300,8 @@ export function showAnalyzeDialog(overlayEl: HTMLElement, tab: AnalyzeTab = 'fit
   currentSvg = svg && document.body.contains(svg) ? svg : resolveAnalyzeSvg()
   if (!currentSvg) return
   overlayEl.style.display = ''
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#analyzeDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
   refreshDatasetSelect(overlayEl)
   refreshResult(overlayEl)
   setStatus(overlayEl, '')

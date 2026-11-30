@@ -55,6 +55,40 @@ function fmt(n: number): string {
   return String(parseFloat(n.toPrecision(6)))
 }
 
+export function evaluatePolynomial(coeffs: readonly number[], x: number): number {
+  let s = 0
+  for (let k = coeffs.length - 1; k >= 0; k--) s = s * x + coeffs[k]
+  return s
+}
+
+function formatPolyExpr(coeffs: readonly number[]): string {
+  const terms: string[] = []
+  for (let k = coeffs.length - 1; k >= 0; k--) {
+    const ck = coeffs[k]
+    if (Math.abs(ck) < 1e-12) continue
+    const mag = k === 0 ? fmt(Math.abs(ck)) : k === 1 ? `${fmt(Math.abs(ck))}*x` : `${fmt(Math.abs(ck))}*x^${k}`
+    if (terms.length === 0) terms.push(ck < 0 ? `-${mag}` : mag)
+    else terms.push(ck < 0 ? `-${mag}` : `+${mag}`)
+  }
+  return terms.join('') || '0'
+}
+
+function shiftPolyToStandard(shifted: readonly number[], x0: number, y0: number): number[] {
+  const deg = shifted.length
+  const out = new Array<number>(deg + 1).fill(0)
+  out[0] = y0
+  for (let k = 1; k <= deg; k++) {
+    const ck = shifted[k - 1]
+    if (ck === 0) continue
+    let binom = 1
+    for (let j = 0; j <= k; j++) {
+      if (j > 0) binom = (binom * (k - j + 1)) / j
+      out[j] += ck * binom * Math.pow(-x0, k - j)
+    }
+  }
+  return out
+}
+
 export function fitLinear(x: number[], y: number[]): FitResult {
   const { xs, ys } = cleanPairs(x, y)
   const { a, b } = linearRegression(xs, ys)
@@ -63,10 +97,50 @@ export function fitLinear(x: number[], y: number[]): FitResult {
   return { a, b, expr: `${fmt(a)}*x${bPart}`, rmse: rmseOf(xs, ys, predict), kind: 'linear' }
 }
 
-export function fitPolynomial(x: number[], y: number[], degree = 1): FitResult & { coeffs: number[] } {
+export function fitPolynomial(
+  x: number[],
+  y: number[],
+  degree = 1,
+  fixedPoint?: { x: number; y: number }
+): FitResult & { coeffs: number[] } {
   const { xs, ys } = cleanPairs(x, y)
-  const deg = Math.max(1, Math.min(6, Math.round(degree)))
-  if (deg === 1) return { ...fitLinear(xs, ys), coeffs: [], kind: 'poly' }
+  const deg = Math.max(0, Math.min(9, Math.round(degree)))
+
+  if (deg === 0) {
+    const mean = xs.length > 0 ? ys.reduce((s, v) => s + v, 0) / xs.length : 0
+    const c0 = fixedPoint ? fixedPoint.y : mean
+    const coeffs = [c0]
+    return { a: 0, b: c0, expr: fmt(c0), rmse: rmseOf(xs, ys, () => c0), kind: 'poly', coeffs }
+  }
+
+  if (fixedPoint) {
+    const x0 = fixedPoint.x
+    const y0 = fixedPoint.y
+    const mat: number[][] = []
+    const rhs: number[] = []
+    for (let r = 1; r <= deg; r++) {
+      const row: number[] = []
+      for (let c = 1; c <= deg; c++) {
+        let s = 0
+        for (let i = 0; i < xs.length; i++) s += Math.pow(xs[i] - x0, r + c)
+        row.push(s)
+      }
+      mat.push(row)
+      let s = 0
+      for (let i = 0; i < xs.length; i++) s += (ys[i] - y0) * Math.pow(xs[i] - x0, r)
+      rhs.push(s)
+    }
+    const shifted = solveLinearSystem(mat, rhs) || new Array<number>(deg).fill(0)
+    const coeffs = shiftPolyToStandard(shifted, x0, y0)
+    const predict = (v: number): number => evaluatePolynomial(coeffs, v)
+    return { a: coeffs[1] ?? 0, b: coeffs[0] ?? 0, expr: formatPolyExpr(coeffs), rmse: rmseOf(xs, ys, predict), kind: 'poly', coeffs }
+  }
+
+  if (deg === 1) {
+    const lin = fitLinear(xs, ys)
+    return { ...lin, coeffs: [lin.b, lin.a], kind: 'poly' }
+  }
+
   const m = deg + 1
   const mat: number[][] = []
   const rhs: number[] = []
@@ -82,20 +156,8 @@ export function fitPolynomial(x: number[], y: number[], degree = 1): FitResult &
     rhs.push(s)
   }
   const coeffs = solveLinearSystem(mat, rhs) || new Array<number>(m).fill(0)
-  const predict = (v: number): number => {
-    let s = 0
-    for (let k = 0; k < m; k++) s += coeffs[k] * Math.pow(v, k)
-    return s
-  }
-  const terms: string[] = []
-  for (let k = m - 1; k >= 0; k--) {
-    const ck = coeffs[k]
-    if (Math.abs(ck) < 1e-12) continue
-    const mag = k === 0 ? fmt(Math.abs(ck)) : k === 1 ? `${fmt(Math.abs(ck))}*x` : `${fmt(Math.abs(ck))}*x^${k}`
-    if (terms.length === 0) terms.push(ck < 0 ? `-${mag}` : mag)
-    else terms.push(ck < 0 ? `-${mag}` : `+${mag}`)
-  }
-  return { a: coeffs[1] ?? 0, b: coeffs[0] ?? 0, expr: terms.join('') || '0', rmse: rmseOf(xs, ys, predict), kind: 'poly', coeffs }
+  const predict = (v: number): number => evaluatePolynomial(coeffs, v)
+  return { a: coeffs[1] ?? 0, b: coeffs[0] ?? 0, expr: formatPolyExpr(coeffs), rmse: rmseOf(xs, ys, predict), kind: 'poly', coeffs }
 }
 
 export function fitExponential(x: number[], y: number[]): FitResult {

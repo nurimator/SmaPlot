@@ -94,14 +94,6 @@ export function createOverlayEl(className: string): HTMLDivElement {
   return el
 }
 
-export function snapToGridThreshold(val: number, step: number = 100, threshold: number = 6): number {
-  const nearest = Math.round(val / step) * step
-  if (Math.abs(val - nearest) <= threshold) {
-    return nearest
-  }
-  return val
-}
-
 export interface PlotRenderContext {
   svg: SVGSVGElement
   smpDoc?: SmpPlotDoc

@@ -5,6 +5,143 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-11-30
+
+First stable release of SmaPlot, reaching **100% byte-identical `.SMP` / `.SMA`
+round-trip compatibility** (including embedded binary BMP figures) alongside
+expanded plotting, analysis, data-editing, snapping, export, and settings
+workflows.
+
+### Highlights
+
+- **100% byte-identical `.SMP` / `.SMA` round-trip compatibility:** Verified at
+  the byte level across general, English-locale, multi-plot, and embedded
+  binary-figure projects so files opened and re-saved in SmaPlot preserve
+  native Sma4Win fidelity.
+- **Complete scientific plotting & analysis toolkit:** Inverse scales, partial
+  and crossed axes, dual U/R series, bar/hatch plots, X & Y error bars,
+  interactive masks, dots, embedded figures, editable multi-column data tables,
+  polynomial/nonlinear fits, IFFT, and a built-in Scientific Calculator.
+- **Modern desktop-style editing:** Unified object/center/page/grid snapping,
+  multi-select, clipboard, align & distribute, arrow-key nudging, soft-pastel
+  SVG icons, and a categorized Settings dialog with live preview.
+
+### Added
+
+#### `.SMP` / `.SMA` compatibility & embedded figures
+- **100% byte-identical round-trip** verified with byte-level comparison across
+  single-plot `.SMP`, multi-plot `.SMA`, and binary-figure projects.
+- Embedded **Figure** support (legend type 10) for inserting, dragging,
+  aspect-locked resizing, and pinning raster/SVG images on plots, with binary
+  `[DATA]` block parsing/serialization and 8-hex-digit byte-size headers.
+- Automatic **24-bit BMP (`BI_RGB`) conversion** for SmaPlot-inserted figures
+  on save for native Sma4Win compatibility, plus a Settings option (*Inserted
+  figures*) to either convert to BMP or keep the original image format.
+- Full round-trip preservation for `analyzeConstants`, series flags (`show`,
+  `outrange`, `barOrigin`, `fill`, X/Y column indices), legend text alignment
+  (modern `LEGEND` and legacy `TITLE`), unrounded annotation coordinates,
+  linked-axis sync flags, 9-line user-function derivatives, `[MASKS]`, and
+  standalone Dot/Figure objects.
+
+#### Axes, frame & scales
+- **Inverse scale types** (`2` and `4`) with `1/v` coordinate mapping and
+  inverse tick generation across rendering, Axis Dialog, and Read Value.
+- **Partial-range axes** (`rangeFlag`) and **crossing-point placement**
+  (`crossPos`) for axis-cross layouts.
+- **Axis label formatting controls** (integer/fraction digits, `+` sign, keep
+  trailing zeros, format `0.0` as `0`, label formulas, and custom label colors).
+- **Auto Range** button in the Axis Dialog, editable log-scale increments,
+  cross-graph axis syncing (`linkOtherGraph`), and double-clicking axis margins
+  to open axis title dialogs directly.
+- **Frame Zoom** input and initial tab selection in the Frame Properties
+  dialog, plus default axis shifts, synced `Top`/`Right` axes, and
+  `mergeZeroLabels` on newly created plots.
+
+#### Series, legends, dots & masks
+- **Dual-axis (`U`/`R`) series binding**, vertical and horizontal bar plots
+  with configurable bar origin, brush hatch patterns (with per-SVG pattern IDs),
+  and box/diagonal error markers.
+- **Symmetric and asymmetric X & Y error bars** with transform support and
+  dedicated radio selectors in the Property dialog.
+- **Interactive Dot objects** (legend type 9) with dedicated Dot Dialog,
+  marker/line/brush styling, canvas mouse picking, dragging, and resizing.
+- **Interactive data masking (`[MASKS]`)** via Mask Dialog and drag-to-mask
+  canvas mode, filtering plotted and fitted points.
+- **Rich legend text markup:** underline, overline, configurable line spacing,
+  inline font overrides, backslash escapes, `%nnC` curve legends, and expanded
+  series macros.
+
+#### Data editing & analysis
+- **Editable multi-column data table** in the Property dialog with live edits,
+  editable file path banner, and non-destructive curve form editing.
+- **Data file operations & View Switch:** Create new data, Save data, Paste
+  data, Edit data file, Close data file, Update, copy series style via Data
+  Manager, and *View Switch* with live preview and cancel rollback.
+- **Native data-reading options:** SMP data masks, row ranges, row step,
+  horizontal/vertical moving averages, tab-as-space handling, absolute line
+  numbering, and comment-line skipping.
+- **Expanded math expression engine:** Cross-variable `x`/`y` evaluation,
+  `#XXYY` column references, special functions, and O(n) cached `max`, `min`,
+  `dif`, and `integ` operators.
+- **Extended fitting & signal processing:** Polynomial fits of degree 0–9 with
+  fixed-point constraints, log/power/general (kind-7) curve rendering, log-Y
+  splines, and **inverse FFT (`IFFT`)** signal reconstruction.
+- **Scientific Calculator (`F3`)** with keypad entry (`×`, `÷`, `−`, `π`, `√`),
+  live preview, `Ans`, RAD/DEG angle mode, and access to the selected plot's
+  constants `a`–`i`.
+
+#### Workspace, editing, export & settings
+- **Categorized Settings dialog** covering Canvas grid (density, minor
+  divisions, major/minor colors, line style), Snapping, Nudge step, Recent
+  files limit, Export defaults, Inserted figures format, Calculator angle mode,
+  and Updates — with live preview, cancel rollback, and Reset Defaults.
+- **Unified snapping engine** for plots, legends, figures, dots, and
+  annotations against other objects, frame centers, page edges, and the dynamic
+  canvas grid, with live guide lines and `Alt` to bypass.
+- **Export dialog & Copy graph:** Dedicated Export dialog (SVG, PNG, JPG with
+  persisted defaults) and one-click *Copy graph* to clipboard.
+- **Multi-select & layout tools:** `Ctrl`/`Shift` multi-select, object
+  clipboard (copy, cut, paste, duplicate), align & distribute popover, z-order
+  reordering preserving legend order, keyboard arrow nudging (`Arrow` /
+  `Shift+Arrow` with debounced undo), and **Display All / Display One** modes.
+- **Soft-pastel SVG icon set** across the title bar, toolbar, mobile
+  navigation, align popover, and dialogs.
+- **Window & dialog ergonomics:** Z-index stacking across open modals, `Enter`
+  and `Ctrl+Enter` form submission, z-index-ordered `Escape` closing, resize
+  clamping, button feedback flashes, automatic centering and selection of newly
+  created annotations/titles/dots/figures inside the visible plot area, and
+  non-blocking notices replacing browser alerts.
+
+### Changed
+
+- Replaced the Arithmetic Operation dialog with the Scientific Calculator and
+  consolidated the Option and Help menus.
+- Replaced the static dataset preview in the Property dialog with an editable
+  multi-column data table.
+- Undo snapshots share binary strings instead of `structuredClone` so embedded
+  figure binaries are not duplicated per snapshot.
+- `npm run test:compat` now runs byte-level `Buffer.equals` verification for
+  100% round-trip parity.
+
+### Fixed
+
+- Hatched bars and markers now use series/dot color instead of white lines on
+  white backgrounds.
+- Fixed `encodeWindows1252` handling of binary byte values so embedded figures
+  round-trip cleanly without corruption.
+- Fixed synced U/R axis range display and preserved per-axis label shifts when
+  syncing axis pairs.
+- Moved `pushUndoState()` after analyze/constant mutations, restored dot/figure
+  selection and Display All / Display One state on undo/redo, and expanded
+  unsaved-change hashing to include IEEE-754 float64 data values, dots,
+  figures, and masks.
+- Standardized dialog panels, labels, accessibility, `Escape` handling,
+  scrollbar thumb clamping, non-mutating `autoRenewColors`, and canvas shortcut
+  guards when modals are open or text is selected.
+- Zero-sized V5 BMP figures are skipped cleanly during rendering and reported
+  in the project notice.
+- Hidden plots are skipped during mask and trim frame hit-testing.
+
 ## [0.2.0] - 2026-11-17
 
 Feature release focused on analysis, native Sma4Win rendering parity, and project
@@ -186,6 +323,7 @@ Sma4Win plotting software with native `.SMP` project format compatibility.
 - Vite + TypeScript build pipeline (`tsc` typecheck then `vite build`).
 - MIT License and project documentation.
 
+[1.0.0]: https://github.com/nurimator/SmaPlot/releases/tag/v1.0.0
 [0.2.0]: https://github.com/nurimator/SmaPlot/releases/tag/v0.2.0
 [0.1.1]: https://github.com/nurimator/SmaPlot/releases/tag/v0.1.1
 [0.1.0]: https://github.com/nurimator/SmaPlot/releases/tag/v0.1.0

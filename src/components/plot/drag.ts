@@ -1,10 +1,21 @@
 import type { ActiveDrag } from '../../types.ts'
+import { getAppSettings } from '../../utils/appSettings.ts'
 import { getCanvasZoom } from '../../utils/canvasZoom.ts'
-import { getPlotSmpDoc, syncDocGeometry } from './smpDoc.ts'
-import { createSVGElement, PLOT_MARGIN, snapToGridThreshold } from './svg.ts'
+import { getPlotSmpDoc, SMP_SCALE, syncDocGeometry } from './smpDoc.ts'
+import { PLOT_MARGIN } from './svg.ts'
+import {
+  applySnap,
+  clearSnapGuides,
+  createInPlotSnap,
+  createPlotMoveSnap,
+  createPlotTargets,
+  snapResizeEdges,
+  snapToCanvasGrid,
+} from './snapping.ts'
+import type { SnapContext, SnapTargets } from './snapping.ts'
 import { svgDataMap, syncPlotOverlay, getPlotOverlay } from './state.ts'
 import { endTransDrag, getActiveTransDrag, isPropertyTabMode, moveTransDrag } from './transform.ts'
-import { isReadValueMode, isTrimmingMode } from './modes.ts'
+import { isMaskingMode, isReadValueMode, isTrimmingMode } from './modes.ts'
 import { updatePlotVisual, drawPlot } from './drawPlot.ts'
 import { isShapeDrawing } from './../ShapeDraw.ts'
 import { showTitleDialog } from './../TitleDialog.ts'
@@ -39,7 +50,7 @@ export function getActiveDrag(): ActiveDrag | null {
 }
 
 export interface GroupDragItem {
-  kind: 'plot' | 'legend' | 'annotation'
+  kind: 'plot' | 'legend' | 'annotation' | 'dot' | 'figure'
   svg: SVGSVGElement
   startLeft?: number
   startTop?: number
@@ -51,6 +62,12 @@ export interface GroupDragItem {
   startY1Norm?: number
   startX2Norm?: number
   startY2Norm?: number
+  dotIdx?: number
+  startDotX100?: number
+  startDotY100?: number
+  figureIdx?: number
+  startFigXMm?: number
+  startFigYMm?: number
   targetType?: 'start' | 'end' | 'line' | 'x1y2' | 'x2y1'
   geom?: Array<{ el: HTMLElement; left: number; top: number }>
 }
@@ -78,99 +95,42 @@ export function capturePointerForDrag(pointerId: number, svg: SVGSVGElement): vo
   }
 }
 
-// center snap
-const CENTER_SNAP_PX = 2
-type CenterSnapBox = { svg: SVGSVGElement; cx: number; cy: number }
-const centerSnapBoxes = new WeakMap<object, CenterSnapBox | null>()
+// snapping
+const groupSnaps = new WeakMap<object, SnapContext | null>()
+const resizeSnapTargets = new WeakMap<ActiveDrag, SnapTargets>()
 
-function getCenterSnapBox(dragRef: { items: GroupDragItem[] }): CenterSnapBox | null {
-  if (centerSnapBoxes.has(dragRef)) return centerSnapBoxes.get(dragRef) ?? null
-  let box: CenterSnapBox | null = null
-  const legends = dragRef.items.filter((it) => it.kind === 'legend')
-  const svg = legends[0]?.svg
-  if (svg && legends.length === dragRef.items.length && legends.every((it) => it.svg === svg)) {
-    let l = Infinity
-    let t = Infinity
-    let r = -Infinity
-    let b = -Infinity
-    for (const it of legends) {
-      const g = svg.querySelector<SVGGElement>(`g[data-legend-item="${it.itemIdx}"]`)
-      if (!g) continue
-      try {
-        const bb = g.getBBox()
-        if (bb.width <= 0 && bb.height <= 0) continue
-        l = Math.min(l, bb.x)
-        t = Math.min(t, bb.y)
-        r = Math.max(r, bb.x + bb.width)
-        b = Math.max(b, bb.y + bb.height)
-      } catch {
-      }
-    }
-    if (Number.isFinite(l)) box = { svg, cx: (l + r) / 2, cy: (t + b) / 2 }
-  }
-  centerSnapBoxes.set(dragRef, box)
-  return box
+function itemSnapKey(it: GroupDragItem): string | null {
+  if (it.kind === 'legend') return `legend:${it.itemIdx}`
+  if (it.kind === 'annotation') return it.targetType && it.targetType !== 'line' ? null : `annotation:${it.annotationIdx}`
+  if (it.kind === 'dot') return `dot:${it.dotIdx}`
+  if (it.kind === 'figure') return `figure:${it.figureIdx}`
+  return null
 }
 
-function setCenterSnapGuides(svg: SVGSVGElement | null, showV: boolean, showH: boolean, tx = 0, ty = 0): void {
-  document.querySelectorAll<SVGLineElement>('.plot-svg [data-center-snap-guide]').forEach((el) => {
-    if (!svg || el.ownerSVGElement !== svg) el.remove()
-  })
-  if (!svg) return
-  const w = parseFloat(svg.style.width) || 500
-  const h = parseFloat(svg.style.height) || 350
-  const plotW = Math.max(10, w - PLOT_MARGIN.l - PLOT_MARGIN.r)
-  const plotH = Math.max(10, h - PLOT_MARGIN.t - PLOT_MARGIN.b)
-  const fx = PLOT_MARGIN.l + plotW / 2
-  const fy = PLOT_MARGIN.t + plotH / 2
-  const specs: Array<['v' | 'h', boolean, number, number, number, number]> = [
-    ['v', showV, fx, Math.min(PLOT_MARGIN.t, ty), fx, Math.max(PLOT_MARGIN.t + plotH, ty)],
-    ['h', showH, Math.min(PLOT_MARGIN.l, tx), fy, Math.max(PLOT_MARGIN.l + plotW, tx), fy],
-  ]
-  for (const [dir, show, x1, y1, x2, y2] of specs) {
-    let line = svg.querySelector<SVGLineElement>(`line[data-center-snap-guide="${dir}"]`)
-    if (!show) {
-      line?.remove()
-      continue
+function getGroupSnap(dragRef: { items: GroupDragItem[] }): SnapContext | null {
+  if (groupSnaps.has(dragRef)) return groupSnaps.get(dragRef) ?? null
+  let ctx: SnapContext | null = null
+  const plots = dragRef.items.filter((it) => it.kind === 'plot').map((it) => it.svg)
+  if (plots.length > 0) {
+    ctx = createPlotMoveSnap(plots)
+  } else {
+    const svg = dragRef.items[0]?.svg
+    const keys = dragRef.items.map(itemSnapKey)
+    if (svg && dragRef.items.every((it) => it.svg === svg) && keys.every((k): k is string => k !== null)) {
+      ctx = createInPlotSnap(svg, keys)
     }
-    if (!line) {
-      line = createSVGElement('line')
-      line.setAttribute('data-center-snap-guide', dir)
-      line.setAttribute('stroke', '#ff00ff')
-      line.setAttribute('stroke-width', '0.75')
-      line.setAttribute('stroke-dasharray', '4 3')
-      line.setAttribute('vector-effect', 'non-scaling-stroke')
-      line.style.pointerEvents = 'none'
-      svg.appendChild(line)
-    }
-    line.setAttribute('x1', String(x1))
-    line.setAttribute('y1', String(y1))
-    line.setAttribute('x2', String(x2))
-    line.setAttribute('y2', String(y2))
   }
+  groupSnaps.set(dragRef, ctx)
+  return ctx
 }
 
-function applyCenterSnap(
-  dragRef: { items: GroupDragItem[] },
-  dx: number,
-  dy: number,
-  disabled: boolean
-): { dx: number; dy: number } {
-  const box = disabled ? null : getCenterSnapBox(dragRef)
-  if (!box) {
-    setCenterSnapGuides(null, false, false)
-    return { dx, dy }
+function getResizeSnapTargets(drag: ActiveDrag): SnapTargets {
+  let targets = resizeSnapTargets.get(drag)
+  if (!targets) {
+    targets = createPlotTargets(new Set([drag.svg]))
+    resizeSnapTargets.set(drag, targets)
   }
-  const w = parseFloat(box.svg.style.width) || 500
-  const h = parseFloat(box.svg.style.height) || 350
-  const fx = PLOT_MARGIN.l + Math.max(10, w - PLOT_MARGIN.l - PLOT_MARGIN.r) / 2
-  const fy = PLOT_MARGIN.t + Math.max(10, h - PLOT_MARGIN.t - PLOT_MARGIN.b) / 2
-  const offX = fx - (box.cx + dx)
-  const offY = fy - (box.cy + dy)
-  const snapX = Math.abs(offX) <= CENTER_SNAP_PX
-  const snapY = Math.abs(offY) <= CENTER_SNAP_PX
-  setCenterSnapGuides(box.svg, snapX, snapY, box.cx + dx + (snapX ? offX : 0), box.cy + dy + (snapY ? offY : 0))
-  return { dx: snapX ? dx + offX : dx, dy: snapY ? dy + offY : dy }
+  return targets
 }
 
 let _cachedTitleOverlay: HTMLElement | null = null
@@ -225,6 +185,33 @@ export function buildGroupDragItems(selection: SelectableObject[]): GroupDragIte
           startY1Norm: aLine.y1Norm,
           startX2Norm: aLine.x2Norm,
           startY2Norm: aLine.y2Norm,
+        })
+      }
+    } else if (o.kind === 'dot' && o.dotIdx !== undefined) {
+      const raw = svgSmpDocMap.get(o.svg)?.legendRawObjects?.[o.dotIdx]
+      if (raw && raw.lines.length > 0) {
+        const parts = raw.lines[0].trim().split(/\s+/)
+        const x100 = parseFloat(parts[0])
+        const y100 = parseFloat(parts[1])
+        if (Number.isFinite(x100) && Number.isFinite(y100)) {
+          items.push({
+            kind: 'dot',
+            svg: o.svg,
+            dotIdx: o.dotIdx,
+            startDotX100: x100,
+            startDotY100: y100,
+          })
+        }
+      }
+    } else if (o.kind === 'figure' && o.figureIdx !== undefined) {
+      const fig = svgSmpDocMap.get(o.svg)?.figures?.[o.figureIdx]
+      if (fig) {
+        items.push({
+          kind: 'figure',
+          svg: o.svg,
+          figureIdx: o.figureIdx,
+          startFigXMm: fig.xMm,
+          startFigYMm: fig.yMm,
         })
       }
     }
@@ -381,27 +368,90 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
       const touchedSvgs = new Set<SVGSVGElement>()
 
       const liveLegendDrag = dragRef.items.every((it) => it.kind === 'legend' || it.kind === 'plot')
-      if (liveLegendDrag) ({ dx, dy } = applyCenterSnap(dragRef, dx, dy, altKey))
+      let lockX = false
+      let lockY = false
+      const snapCtx = getGroupSnap(dragRef)
+      if (snapCtx && !altKey) ({ dx, dy, lockX, lockY } = applySnap(snapCtx, dx, dy))
+      else clearSnapGuides()
+
+      const isMultiItemDrag = dragRef.items.length > 1
+      const snapMm = altKey ? 0 : getAppSettings().snapMm
+      const snapPx = snapMm > 0 ? snapMm * 100 * SMP_SCALE : 0
+      const snapMmVal = (v: number) => (snapMm > 0 ? Math.round(v / snapMm) * snapMm : v)
+      const snapMmX = (v: number) => (lockX ? v : snapMmVal(v))
+      const snapMmY = (v: number) => (lockY ? v : snapMmVal(v))
+      const groupDx = isMultiItemDrag && snapPx > 0 && !lockX ? Math.round(dx / snapPx) * snapPx : dx
+      const groupDy = isMultiItemDrag && snapPx > 0 && !lockY ? Math.round(dy / snapPx) * snapPx : dy
 
       for (const item of dragRef.items) {
         if (item.kind === 'plot') {
-          const snappedLeft = snapToGridThreshold(item.startLeft! + PLOT_MARGIN.l + dx, 100, 6) - PLOT_MARGIN.l
-          const snappedTop = snapToGridThreshold(item.startTop! + PLOT_MARGIN.t + dy, 100, 6) - PLOT_MARGIN.t
+          const rawL = item.startLeft! + PLOT_MARGIN.l + groupDx
+          const rawT = item.startTop! + PLOT_MARGIN.t + groupDy
+          const snappedLeft =
+            (lockX || altKey
+              ? rawL
+              : snapPx > 0
+                ? isMultiItemDrag
+                  ? rawL
+                  : Math.round(rawL / snapPx) * snapPx
+                : snapToCanvasGrid(rawL)) - PLOT_MARGIN.l
+          const snappedTop =
+            (lockY || altKey
+              ? rawT
+              : snapPx > 0
+                ? isMultiItemDrag
+                  ? rawT
+                  : Math.round(rawT / snapPx) * snapPx
+                : snapToCanvasGrid(rawT)) - PLOT_MARGIN.t
           item.svg.style.left = `${snappedLeft}px`
           item.svg.style.top = `${snappedTop}px`
           syncPlotOverlay(item.svg)
+          const smpDoc = getPlotSmpDoc(item.svg)
+          if (smpDoc?.figures?.some((f) => f.absolutePos)) {
+            const widthPx = parseFloat(item.svg.style.width) || 500
+            const heightPx = parseFloat(item.svg.style.height) || 350
+            const plotW = Math.max(10, widthPx - PLOT_MARGIN.l - PLOT_MARGIN.r)
+            const plotH = Math.max(10, heightPx - PLOT_MARGIN.t - PLOT_MARGIN.b)
+            const scaleX = plotW / ((smpDoc.width || 10000) / 100)
+            const scaleY = plotH / ((smpDoc.height || 10000) / 100)
+            smpDoc.figures.forEach((fig, figIdx) => {
+              if (!fig.absolutePos) return
+              const imgEl = item.svg.querySelector<SVGElement>(`[data-obj-tag="figure::${figIdx}"]`)
+              if (imgEl) {
+                imgEl.setAttribute('x', String(fig.xMm * scaleX - snappedLeft))
+                imgEl.setAttribute('y', String(fig.yMm * scaleY - snappedTop))
+              }
+            })
+          }
         } else if (item.kind === 'legend') {
+          let legDx = groupDx
+          let legDy = groupDy
+          if (!isMultiItemDrag && snapMm > 0) {
+            const smpDoc = getPlotSmpDoc(item.svg)
+            const widthPx = parseFloat(item.svg.style.width) || 500
+            const heightPx = parseFloat(item.svg.style.height) || 350
+            const plotW = Math.max(10, widthPx - PLOT_MARGIN.l - PLOT_MARGIN.r)
+            const plotH = Math.max(10, heightPx - PLOT_MARGIN.t - PLOT_MARGIN.b)
+            const docWidthMm = (smpDoc?.width || 10000) / 100
+            const docHeightMm = (smpDoc?.height || 10000) / 100
+            const scaleX = plotW / (docWidthMm || 100)
+            const scaleY = plotH / (docHeightMm || 100)
+            const startMmX = (item.startXNorm! / 10000) * docWidthMm
+            const startMmY = (item.startYNorm! / 10000) * docHeightMm
+            legDx = (snapMmX(startMmX + dx / scaleX) - startMmX) * scaleX
+            legDy = (snapMmY(startMmY + dy / scaleY) - startMmY) * scaleY
+          }
           if (liveLegendDrag) {
             const legGroup = item.svg.querySelector<SVGGElement>(`g[data-legend-item="${item.itemIdx}"]`)
-            if (legGroup) legGroup.setAttribute('transform', `translate(${dx}, ${dy})`)
+            if (legGroup) legGroup.setAttribute('transform', `translate(${legDx}, ${legDy})`)
             if (item.geom) {
               for (const g of item.geom) {
-                g.el.style.left = `${g.left + dx}px`
-                g.el.style.top = `${g.top + dy}px`
+                g.el.style.left = `${g.left + legDx}px`
+                g.el.style.top = `${g.top + legDy}px`
               }
             }
-            dragRef.lastDx = dx
-            dragRef.lastDy = dy
+            dragRef.lastDx = legDx
+            dragRef.lastDy = legDy
           } else {
             const smpDoc = getPlotSmpDoc(item.svg)
             const legendItem = smpDoc?.legendItems[item.itemIdx!]
@@ -410,8 +460,8 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
             const heightPx = parseFloat(item.svg.style.height) || 350
             const plotW = Math.max(10, widthPx - PLOT_MARGIN.l - PLOT_MARGIN.r)
             const plotH = Math.max(10, heightPx - PLOT_MARGIN.t - PLOT_MARGIN.b)
-            legendItem.xNorm = Math.round(item.startXNorm! + (dx / plotW) * 10000)
-            legendItem.yNorm = Math.round(item.startYNorm! + (dy / plotH) * 10000)
+            legendItem.xNorm = Math.round(item.startXNorm! + (legDx / plotW) * 10000)
+            legendItem.yNorm = Math.round(item.startYNorm! + (legDy / plotH) * 10000)
             touchedSvgs.add(item.svg)
           }
         } else if (item.kind === 'annotation') {
@@ -430,23 +480,29 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
           let dxNorm: number
           if (aLine.unitX === 'xa') {
             const xRange = (smpDoc.axisX?.max ?? 100) - (smpDoc.axisX?.min ?? 0) || 100
-            dxNorm = (dx / plotW) * xRange
+            dxNorm = (groupDx / plotW) * xRange
           } else if (aLine.unitX === 'ua') {
             const uRange = (smpDoc.axisTop?.max ?? 100) - (smpDoc.axisTop?.min ?? 0) || 100
-            dxNorm = (dx / plotW) * uRange
+            dxNorm = (groupDx / plotW) * uRange
+          } else if (isMultiItemDrag) {
+            dxNorm = groupDx / scaleX
           } else {
-            dxNorm = dx / scaleX
+            const anchorX = item.targetType === 'end' || item.targetType === 'x2y1' ? item.startX2Norm! : item.startX1Norm!
+            dxNorm = snapMmX(anchorX + dx / scaleX) - anchorX
           }
 
           let dyNorm: number
           if (aLine.unitY === 'ya') {
             const yRange = (smpDoc.axisY?.max ?? 100) - (smpDoc.axisY?.min ?? 0) || 100
-            dyNorm = -(dy / plotH) * yRange
+            dyNorm = -(groupDy / plotH) * yRange
           } else if (aLine.unitY === 'ra') {
             const rRange = (smpDoc.axisRight?.max ?? 100) - (smpDoc.axisRight?.min ?? 0) || 100
-            dyNorm = -(dy / plotH) * rRange
+            dyNorm = -(groupDy / plotH) * rRange
+          } else if (isMultiItemDrag) {
+            dyNorm = groupDy / scaleY
           } else {
-            dyNorm = dy / scaleY
+            const anchorY = item.targetType === 'end' || item.targetType === 'x1y2' ? item.startY2Norm! : item.startY1Norm!
+            dyNorm = snapMmY(anchorY + dy / scaleY) - anchorY
           }
 
           if (item.targetType === 'start') {
@@ -500,6 +556,46 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
             aLine.y2Norm = item.startY2Norm! + dyNorm
           }
           touchedSvgs.add(item.svg)
+        } else if (item.kind === 'dot' && item.dotIdx !== undefined) {
+          const smpDoc = getPlotSmpDoc(item.svg)
+          const raw = smpDoc?.legendRawObjects?.[item.dotIdx]
+          if (!smpDoc || !raw || raw.lines.length === 0) continue
+          const widthPx = parseFloat(item.svg.style.width) || 500
+          const heightPx = parseFloat(item.svg.style.height) || 350
+          const plotW = Math.max(10, widthPx - PLOT_MARGIN.l - PLOT_MARGIN.r)
+          const plotH = Math.max(10, heightPx - PLOT_MARGIN.t - PLOT_MARGIN.b)
+          const scaleX = plotW / ((smpDoc.width || 10000) / 100)
+          const scaleY = plotH / ((smpDoc.height || 10000) / 100)
+          const nextXMm = isMultiItemDrag
+            ? (item.startDotX100 ?? 0) / 100 + groupDx / scaleX
+            : snapMmX((item.startDotX100 ?? 0) / 100 + dx / scaleX)
+          const nextYMm = isMultiItemDrag
+            ? (item.startDotY100 ?? 0) / 100 + groupDy / scaleY
+            : snapMmY((item.startDotY100 ?? 0) / 100 + dy / scaleY)
+          const parts = raw.lines[0].trim().split(/\s+/)
+          parts[0] = String(Math.round(nextXMm * 100))
+          parts[1] = String(Math.round(nextYMm * 100))
+          raw.lines[0] = parts.join(' ')
+          touchedSvgs.add(item.svg)
+        } else if (item.kind === 'figure' && item.figureIdx !== undefined) {
+          const smpDoc = getPlotSmpDoc(item.svg)
+          const fig = smpDoc?.figures?.[item.figureIdx]
+          if (!smpDoc || !fig) continue
+          const widthPx = parseFloat(item.svg.style.width) || 500
+          const heightPx = parseFloat(item.svg.style.height) || 350
+          const plotW = Math.max(10, widthPx - PLOT_MARGIN.l - PLOT_MARGIN.r)
+          const plotH = Math.max(10, heightPx - PLOT_MARGIN.t - PLOT_MARGIN.b)
+          const scaleX = plotW / ((smpDoc.width || 10000) / 100)
+          const scaleY = plotH / ((smpDoc.height || 10000) / 100)
+          const nextXMm = isMultiItemDrag
+            ? (item.startFigXMm ?? 0) + groupDx / scaleX
+            : snapMmX((item.startFigXMm ?? 0) + dx / scaleX)
+          const nextYMm = isMultiItemDrag
+            ? (item.startFigYMm ?? 0) + groupDy / scaleY
+            : snapMmY((item.startFigYMm ?? 0) + dy / scaleY)
+          fig.xMm = Number(nextXMm.toFixed(2))
+          fig.yMm = Number(nextYMm.toFixed(2))
+          touchedSvgs.add(item.svg)
         }
       }
 
@@ -517,11 +613,13 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
             const docHeightMm = ((smpDoc?.height || 10000) / 100) || 100
             const posXEl = titleOverlayEl.querySelector<HTMLInputElement>('#titlePosX')
             const posYEl = titleOverlayEl.querySelector<HTMLInputElement>('#titlePosY')
+            const effDx = dragRef.lastDx ?? groupDx
+            const effDy = dragRef.lastDy ?? groupDy
             if (posXEl) {
-              posXEl.value = String(Math.round((((legendItem.startXNorm! + (dx / plotW) * 10000) / 10000) * docWidthMm)))
+              posXEl.value = String(Math.round((((legendItem.startXNorm! + (effDx / plotW) * 10000) / 10000) * docWidthMm)))
             }
             if (posYEl) {
-              posYEl.value = String(Math.round((((legendItem.startYNorm! + (dy / plotH) * 10000) / 10000) * docHeightMm)))
+              posYEl.value = String(Math.round((((legendItem.startYNorm! + (effDy / plotH) * 10000) / 10000) * docHeightMm)))
             }
           }
         }
@@ -550,18 +648,30 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
     let newWidth = startWidth
     let newHeight = startHeight
 
-    const GRID_SIZE = 100
-    const SNAP_THRESHOLD = 6
     const margin = PLOT_MARGIN
-    const minPlotW = GRID_SIZE / 2
-    const minPlotH = GRID_SIZE / 2
+    const minPlotW = 50
+    const minPlotH = 50
 
     const startPlotW = startWidth - margin.l - margin.r
     const startPlotH = startHeight - margin.t - margin.b
 
+    const edgeX = dir.includes('right') ? 'r' : dir.includes('left') ? 'l' : null
+    const edgeY = dir.includes('bottom') ? 'b' : dir.includes('top') ? 't' : null
+    const rawFrame = {
+      l: startLeft + margin.l + (edgeX === 'l' ? dx : 0),
+      t: startTop + margin.t + (edgeY === 't' ? dy : 0),
+      r: startLeft + margin.l + startPlotW + (edgeX === 'r' ? dx : 0),
+      b: startTop + margin.t + startPlotH + (edgeY === 'b' ? dy : 0),
+    }
+    const targets = getResizeSnapTargets(activeDrag)
+    const edgeSnap = altKey ? { x: null, y: null } : snapResizeEdges(targets, rawFrame, edgeX, edgeY)
+    if (altKey) clearSnapGuides()
+    const snapEdgeX = (v: number) => edgeSnap.x ?? (altKey ? v : snapToCanvasGrid(v))
+    const snapEdgeY = (v: number) => edgeSnap.y ?? (altKey ? v : snapToCanvasGrid(v))
+
     if (dir.includes('right')) {
       const rawRight = startLeft + margin.l + startPlotW + dx
-      const snappedRight = snapToGridThreshold(rawRight, GRID_SIZE, SNAP_THRESHOLD)
+      const snappedRight = snapEdgeX(rawRight)
       const currentLeftFrame = startLeft + margin.l
       const newPlotW = Math.max(minPlotW, snappedRight - currentLeftFrame)
       newWidth = newPlotW + margin.l + margin.r
@@ -569,7 +679,7 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
 
     if (dir.includes('left')) {
       const rawLeftFrame = startLeft + margin.l + dx
-      const snappedLeftFrame = snapToGridThreshold(rawLeftFrame, GRID_SIZE, SNAP_THRESHOLD)
+      const snappedLeftFrame = snapEdgeX(rawLeftFrame)
       const currentRightFrame = startLeft + margin.l + startPlotW
       newLeft = snappedLeftFrame - margin.l
       const newPlotW = Math.max(minPlotW, currentRightFrame - snappedLeftFrame)
@@ -578,7 +688,7 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
 
     if (dir.includes('bottom')) {
       const rawBottom = startTop + margin.t + startPlotH + dy
-      const snappedBottom = snapToGridThreshold(rawBottom, GRID_SIZE, SNAP_THRESHOLD)
+      const snappedBottom = snapEdgeY(rawBottom)
       const currentTopFrame = startTop + margin.t
       const newPlotH = Math.max(minPlotH, snappedBottom - currentTopFrame)
       newHeight = newPlotH + margin.t + margin.b
@@ -586,7 +696,7 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
 
     if (dir.includes('top')) {
       const rawTopFrame = startTop + margin.t + dy
-      const snappedTopFrame = snapToGridThreshold(rawTopFrame, GRID_SIZE, SNAP_THRESHOLD)
+      const snappedTopFrame = snapEdgeY(rawTopFrame)
       const currentBottomFrame = startTop + margin.t + startPlotH
       newTop = snappedTopFrame - margin.t
       const newPlotH = Math.max(minPlotH, currentBottomFrame - snappedTopFrame)
@@ -601,6 +711,7 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
 
   const handleDragEnd = () => {
     let wasDragging = false
+    clearSnapGuides()
     if (getActiveTransDrag()) {
       endTransDrag()
       wasDragging = true
@@ -608,7 +719,6 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
 
     if (activeGroupDrag) {
       const dragRef = activeGroupDrag
-      setCenterSnapGuides(null, false, false)
 
       const liveLegendDrag =
         dragRef.items.some((it) => it.kind === 'legend') &&
@@ -698,7 +808,7 @@ export function initPlotDragListeners(onDragCommit?: () => void): void {
   })
 
   document.addEventListener('pointerdown', (e: PointerEvent) => {
-    if (isTrimmingMode() || isReadValueMode() || isPropertyTabMode() || isShapeDrawing()) return
+    if (isTrimmingMode() || isMaskingMode() || isReadValueMode() || isPropertyTabMode() || isShapeDrawing()) return
     const target = e.target as SVGElement
     const dir = target.getAttribute('data-dir')
     const svg = target.closest<SVGSVGElement>('.plot-svg')

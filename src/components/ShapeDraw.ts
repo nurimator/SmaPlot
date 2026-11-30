@@ -1,5 +1,6 @@
 import { PLOT_MARGIN, getPlotSmpDoc, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
+import { bringDialogToFront } from '../utils/draggable.ts'
 import type { SmpLineAnnotation } from '../types.ts'
 import { getLineDashArray } from './plot/symbols.ts'
 
@@ -68,6 +69,7 @@ function cancelDraw(): void {
   window.removeEventListener('keydown', onKeyDown, true)
   if (state) {
     state.overlayEl.style.display = 'flex'
+    bringDialogToFront(state.overlayEl)
     const dlg = state.overlayEl.querySelector<HTMLElement>('.dialog-window')
     if (dlg) dlg.style.display = ''
   }

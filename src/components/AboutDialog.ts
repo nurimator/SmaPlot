@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 declare const __APP_VERSION__: string
 
@@ -26,7 +26,9 @@ export function initAboutDialog(overlayEl: HTMLElement): void {
 }
 
 export function showAboutDialog(): void {
-  if (aboutOverlay) aboutOverlay.style.display = 'flex'
+  if (!aboutOverlay) return
+  aboutOverlay.style.display = 'flex'
+  bringDialogToFront(aboutOverlay)
 }
 
 export function hideAboutDialog(): void {

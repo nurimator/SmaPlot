@@ -1,5 +1,14 @@
 import type { Dataset, SmpAxisSpec, SmpMetadata, SmpPlotDoc } from '../../types.ts'
-import { createValueScale, niceAxisBounds, niceLogAxisBounds, resolveAxisStep, type ValueScale } from '../../utils/scale.ts'
+import {
+  axisScaleKind,
+  createValueScale,
+  isInverseScaleType,
+  niceAxisBounds,
+  niceLogAxisBounds,
+  resolveAxisStep,
+  type ValueScale,
+} from '../../utils/scale.ts'
+import { parseSmpMasks } from '../../utils/smpSeriesSpec.ts'
 import { getProcessedDataset } from './dataset.ts'
 import { getExplicitSelectedPlotSvg, getMultiSelectedSvgs, getSelectedPlotSvg } from './selection.ts'
 import { PLOT_MARGIN } from './svg.ts'
@@ -37,6 +46,58 @@ export function getSvgRectForSmpDoc(doc: SmpPlotDoc): {
   const svgHeight = frameHeight + PLOT_MARGIN.t + PLOT_MARGIN.b
 
   return { svgLeft, svgTop, svgWidth, svgHeight }
+}
+
+export function computeVisiblePlotCenterMm(svg: SVGSVGElement): {
+  xMm: number
+  yMm: number
+  docWidthMm: number
+  docHeightMm: number
+} {
+  const doc = svgSmpDocMap.get(svg)
+  const docWidthMm = ((doc?.width || 14000) / 100) || 140
+  const docHeightMm = ((doc?.height || 10000) / 100) || 100
+  const fallback = {
+    xMm: Number((docWidthMm / 2).toFixed(1)),
+    yMm: Number((docHeightMm / 2).toFixed(1)),
+    docWidthMm,
+    docHeightMm,
+  }
+
+  const svgRect = svg.getBoundingClientRect()
+  const svgW = svg.clientWidth || parseFloat(svg.style.width) || 400
+  const svgH = svg.clientHeight || parseFloat(svg.style.height) || 300
+  if (svgRect.width <= 0 || svgRect.height <= 0 || svgW <= 0 || svgH <= 0) return fallback
+
+  const scaleX = svgRect.width / svgW
+  const scaleY = svgRect.height / svgH
+  const plotL = svgRect.left + PLOT_MARGIN.l * scaleX
+  const plotR = svgRect.right - PLOT_MARGIN.r * scaleX
+  const plotT = svgRect.top + PLOT_MARGIN.t * scaleY
+  const plotB = svgRect.bottom - PLOT_MARGIN.b * scaleY
+  if (plotR <= plotL || plotB <= plotT) return fallback
+
+  const wsEl = document.querySelector<HTMLElement>('.workspace-grid')
+  const wsRect = wsEl?.getBoundingClientRect()
+  const viewL = wsRect ? Math.max(0, wsRect.left) : 0
+  const viewR = wsRect ? Math.min(window.innerWidth, wsRect.right) : window.innerWidth
+  const viewT = wsRect ? Math.max(0, wsRect.top) : 0
+  const viewB = wsRect ? Math.min(window.innerHeight, wsRect.bottom) : window.innerHeight
+
+  const visL = Math.max(plotL, viewL)
+  const visR = Math.min(plotR, viewR)
+  const visT = Math.max(plotT, viewT)
+  const visB = Math.min(plotB, viewB)
+  if (visR - visL < 16 || visB - visT < 16) return fallback
+
+  const cxRatio = Math.max(0.08, Math.min(0.92, ((visL + visR) / 2 - plotL) / (plotR - plotL)))
+  const cyRatio = Math.max(0.08, Math.min(0.92, ((visT + visB) / 2 - plotT) / (plotB - plotT)))
+  return {
+    xMm: Number((cxRatio * docWidthMm).toFixed(1)),
+    yMm: Number((cyRatio * docHeightMm).toFixed(1)),
+    docWidthMm,
+    docHeightMm,
+  }
 }
 
 export function setPlotSmpMeta(svg: SVGSVGElement, meta: SmpMetadata): void {
@@ -96,7 +157,15 @@ export function getPlotLimits(svg: SVGSVGElement): { xMin: number; xMax: number;
   const smpMeta = svgSmpMetaMap.get(svg)
   const baseScale = svgBaseScaleMap.get(svg)
   const rawDatasets = svgDataMap.get(svg) || []
-  const datasets = rawDatasets.map((ds) => getProcessedDataset(ds))
+  const masks = parseSmpMasks(smpDoc?.masksLines)
+  const datasets = rawDatasets.map((ds, idx) =>
+    getProcessedDataset(ds, {
+      constants: smpDoc?.analyzeConstants,
+      plotDatasets: rawDatasets,
+      masks,
+      seriesIndex: idx,
+    })
+  )
 
   let xMin = smpDoc?.axisX.min ?? smpMeta?.xMin ?? (baseScale ? baseScale.xMin : 0)
   let xMax = smpDoc?.axisX.max ?? smpMeta?.xMax ?? (baseScale ? baseScale.xMax : 10)
@@ -154,11 +223,59 @@ export function getPlotValueScales(
   const width = Number.isFinite(plotW) ? plotW : 1
   const height = Number.isFinite(plotH) ? plotH : 1
   return {
-    x: createValueScale(limits.xMin, limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, doc?.axisX.logScale ? 'log' : 'linear'),
-    y: createValueScale(limits.yMin, limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, doc?.axisY.logScale ? 'log' : 'linear'),
-    u: createValueScale(uSpec?.min ?? limits.xMin, uSpec?.max ?? limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, uSpec?.logScale ? 'log' : 'linear'),
-    r: createValueScale(rSpec?.min ?? limits.yMin, rSpec?.max ?? limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, rSpec?.logScale ? 'log' : 'linear'),
+    x: createValueScale(limits.xMin, limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, axisScaleKind(doc?.axisX.scaleType, doc?.axisX.logScale)),
+    y: createValueScale(limits.yMin, limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, axisScaleKind(doc?.axisY.scaleType, doc?.axisY.logScale)),
+    u: createValueScale(uSpec?.min ?? limits.xMin, uSpec?.max ?? limits.xMax, PLOT_MARGIN.l, PLOT_MARGIN.l + width, axisScaleKind(uSpec?.scaleType, uSpec?.logScale)),
+    r: createValueScale(rSpec?.min ?? limits.yMin, rSpec?.max ?? limits.yMax, PLOT_MARGIN.t + height, PLOT_MARGIN.t, axisScaleKind(rSpec?.scaleType, rSpec?.logScale)),
   }
+}
+
+const hashF64Buf = new Float64Array(1)
+const hashU32Buf = new Uint32Array(hashF64Buf.buffer)
+
+function mixHash(h: number, v: number): number {
+  return Math.imul(h ^ v, 16777619) >>> 0
+}
+
+function hashStringFast(str: string): number {
+  let h = 2166136261
+  const step = str.length > 4096 ? Math.ceil(str.length / 2048) : 1
+  for (let i = 0; i < str.length; i += step) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h ^ str.length) >>> 0
+}
+
+function hashStringFull(str: string): number {
+  let h = 2166136261 ^ str.length
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 16777619)
+  }
+  return h >>> 0
+}
+
+function hashNumbersFast(arr: readonly number[]): number {
+  let h = 2166136261 ^ arr.length
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i]
+    if (Number.isFinite(v)) {
+      hashF64Buf[0] = v === 0 ? 0 : v
+      h = Math.imul(h ^ hashU32Buf[0], 16777619)
+      h = Math.imul(h ^ hashU32Buf[1], 16777619)
+    } else {
+      h = Math.imul(h ^ 0x7fffffff, 16777619)
+    }
+  }
+  return h >>> 0
+}
+
+function hashDatasetContent(ds: Dataset): number {
+  let h = 2166136261
+  if (ds.rawContent) h = mixHash(h, hashStringFull(ds.rawContent))
+  h = mixHash(h, hashNumbersFast(ds.x))
+  h = mixHash(h, hashNumbersFast(ds.y))
+  return h
 }
 
 export function captureWorkspaceDigest(): string {
@@ -208,16 +325,33 @@ export function captureWorkspaceDigest(): string {
             rawLine: item.rawLine || null,
           })),
           annotationLines: (doc.annotationLines || []).map((aLine) => ({ ...aLine })),
+          legendRawObjects: (doc.legendRawObjects || []).map((r) => ({
+            legendType: r.legendType,
+            legendOrder: r.legendOrder,
+            lines: r.lines,
+          })),
+          figures: (doc.figures || []).map((f) => ({
+            fileName: f.fileName,
+            dataHash: hashStringFast(f.dataUrl),
+            xMm: f.xMm,
+            yMm: f.yMm,
+            widthMm: f.widthMm,
+            heightMm: f.heightMm,
+            absolutePos: !!f.absolutePos,
+          })),
+          masksLines: doc.masksLines || null,
           frameTitle: doc.frameTitle ? { ...doc.frameTitle } : null,
           xLabel: doc.xLabel || null,
           yLabel: doc.yLabel || null,
           datasets: datasets.map((ds) => ({
             name: ds.name,
+            filePath: ds.filePath || null,
             seriesId: ds.seriesId || null,
             dataId: ds.dataId || null,
             color: ds.color,
             xLen: ds.x.length,
             yLen: ds.y.length,
+            dataHash: hashDatasetContent(ds),
             options: ds.options || null,
           })),
         },
@@ -343,6 +477,7 @@ export function exportPlotToSmpDoc(svg: SVGSVGElement, defaultName = 'FTIR.SMP')
     rawMarker: existingDoc?.rawMarker,
     masksLines: existingDoc?.masksLines,
     legendRawObjects: existingDoc?.legendRawObjects,
+    figures: existingDoc?.figures ? existingDoc.figures.map((f) => ({ ...f })) : undefined,
   }
 }
 
@@ -440,6 +575,24 @@ export function hasIndependentRAxis(svg: SVGSVGElement): boolean {
   return !synced
 }
 
+export function refreshSyncedSecondaryAxes(doc: SmpPlotDoc): void {
+  const copyRange = (src: SmpAxisSpec, dst: SmpAxisSpec): void => {
+    dst.min = src.min
+    dst.max = src.max
+    dst.step = src.step
+    dst.subDivs = src.subDivs
+    dst.autoStep = src.autoStep
+    dst.logScale = src.logScale
+    dst.scaleType = src.scaleType
+  }
+  if (doc.axisTop && doc.syncWithU !== false && doc.axisX.isSynced !== false && doc.axisTop.isSynced !== false) {
+    copyRange(doc.axisX, doc.axisTop)
+  }
+  if (doc.axisRight && doc.syncWithR !== false && doc.axisY.isSynced !== false && doc.axisRight.isSynced !== false) {
+    copyRange(doc.axisY, doc.axisRight)
+  }
+}
+
 export function canClearAxis(kind: 'u' | 'r', specificSvg?: SVGSVGElement | null): boolean {
   const targets = getTargetPlotSvgs(specificSvg)
   if (targets.length === 0) return false
@@ -457,27 +610,58 @@ export function clearPlotScale(
     const doc = svgSmpDocMap.get(svg)
     const independentU = hasIndependentUAxis(svg)
     const independentR = hasIndependentRAxis(svg)
-    const xLog = target === 'u' ? !!doc?.axisTop?.logScale : !!doc?.axisX.logScale
-    const yLog = target === 'r' ? !!doc?.axisRight?.logScale : !!doc?.axisY.logScale
+    const xSpec = target === 'u' ? doc?.axisTop : doc?.axisX
+    const ySpec = target === 'r' ? doc?.axisRight : doc?.axisY
+    const xLog = !!xSpec?.logScale
+    const yLog = !!ySpec?.logScale
+    const xInv = isInverseScaleType(xSpec?.scaleType)
+    const yInv = isInverseScaleType(ySpec?.scaleType)
     const datasets = svgDataMap.get(svg) || []
-    const processed = datasets.map((ds) => getProcessedDataset(ds))
+    const masks = parseSmpMasks(doc?.masksLines)
+    const processed = datasets.map((ds, idx) =>
+      getProcessedDataset(ds, {
+        constants: doc?.analyzeConstants,
+        plotDatasets: datasets,
+        masks,
+        seriesIndex: idx,
+      })
+    )
+
+    const xMatches = target === 'u'
+      ? processed.filter((ds) => ds.options?.axisX === 'u')
+      : target === 'x'
+        ? processed.filter((ds) => ds.options?.axisX !== 'u')
+        : processed
+    const yMatches = target === 'r'
+      ? processed.filter((ds) => ds.options?.axisY === 'r')
+      : target === 'y'
+        ? processed.filter((ds) => ds.options?.axisY !== 'r')
+        : processed
+    const xSource = xMatches.length > 0 ? xMatches : processed
+    const ySource = yMatches.length > 0 ? yMatches : processed
 
     let xMin = Infinity
     let xMax = -Infinity
     let yMin = Infinity
     let yMax = -Infinity
 
-    for (const ds of processed) {
+    for (const ds of xSource) {
       for (let i = 0; i < ds.x.length; i++) {
         const xv = ds.x[i]
-        const yv = ds.y[i]
-        if (Number.isFinite(xv) && (!xLog || xv > 0)) {
-          if (xv < xMin) xMin = xv
-          if (xv > xMax) xMax = xv
+        if (Number.isFinite(xv) && (!xLog || xv > 0) && (!xInv || Math.abs(xv) > 1e-100)) {
+          const v = xSpec?.scaleType === 2 ? 1 / xv : xv
+          if (v < xMin) xMin = v
+          if (v > xMax) xMax = v
         }
-        if (Number.isFinite(yv) && (!yLog || yv > 0)) {
-          if (yv < yMin) yMin = yv
-          if (yv > yMax) yMax = yv
+      }
+    }
+    for (const ds of ySource) {
+      for (let i = 0; i < ds.y.length; i++) {
+        const yv = ds.y[i]
+        if (Number.isFinite(yv) && (!yLog || yv > 0) && (!yInv || Math.abs(yv) > 1e-100)) {
+          const v = ySpec?.scaleType === 2 ? 1 / yv : yv
+          if (v < yMin) yMin = v
+          if (v > yMax) yMax = v
         }
       }
     }
@@ -486,17 +670,17 @@ export function clearPlotScale(
       const currentMin = target === 'u' ? doc?.axisTop?.min : doc?.axisX.min
       const currentMax = target === 'u' ? doc?.axisTop?.max : doc?.axisX.max
       const useCurrent = xLog && Number.isFinite(currentMin) && Number.isFinite(currentMax) && currentMin! > 0 && currentMax! > 0
-      xMin = useCurrent ? currentMin! : xLog ? 0.1 : 0
+      xMin = useCurrent ? currentMin! : (xLog || xSpec?.scaleType === 4) ? 0.1 : 0
       xMax = useCurrent ? currentMax! : 10
     }
     if (yMin === Infinity || yMax === -Infinity) {
       const currentMin = target === 'r' ? doc?.axisRight?.min : doc?.axisY.min
       const currentMax = target === 'r' ? doc?.axisRight?.max : doc?.axisY.max
       const useCurrent = yLog && Number.isFinite(currentMin) && Number.isFinite(currentMax) && currentMin! > 0 && currentMax! > 0
-      yMin = useCurrent ? currentMin! : yLog ? 0.1 : 0
+      yMin = useCurrent ? currentMin! : (yLog || ySpec?.scaleType === 4) ? 0.1 : 0
       yMax = useCurrent ? currentMax! : 10
     }
-    if (yMin > 0 && !yLog) yMin = 0
+    if (yMin > 0 && !yLog && ySpec?.scaleType !== 4) yMin = 0
 
     const rawXMin = xMin
     const rawXMax = xMax
@@ -599,7 +783,7 @@ export function makeDefaultPlotDoc(svg: SVGSVGElement): SmpPlotDoc {
   const width = Math.round(frameWidth / SMP_SCALE)
   const height = Math.round(frameHeight / SMP_SCALE)
 
-  const defaultAxis = (): SmpAxisSpec => ({
+  const defaultAxis = (shiftRight = 0, shiftDown = 0): SmpAxisSpec => ({
     min: 0,
     max: 10,
     step: 2,
@@ -611,6 +795,8 @@ export function makeDefaultPlotDoc(svg: SVGSVGElement): SmpPlotDoc {
     insideTicks: true,
     fontFamily: 'Times New Roman',
     fontWeight: 400,
+    shiftRight,
+    shiftDown,
   })
 
   return {
@@ -620,8 +806,13 @@ export function makeDefaultPlotDoc(svg: SVGSVGElement): SmpPlotDoc {
     width,
     height,
     datasets: [],
-    axisX: defaultAxis(),
-    axisY: defaultAxis(),
+    axisX: defaultAxis(0, 1),
+    axisY: defaultAxis(-1, 0),
+    axisTop: { ...defaultAxis(0, -1), showLabels: false, isSynced: true },
+    axisRight: { ...defaultAxis(1, 0), showLabels: false, isSynced: true },
+    syncWithU: true,
+    syncWithR: true,
+    mergeZeroLabels: true,
     legendItems: [],
     annotationLines: [],
   }

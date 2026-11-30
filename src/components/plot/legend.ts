@@ -1,20 +1,23 @@
+import type { Dataset, SmpPlotDoc } from '../../types.ts'
 import { literalSmpText, measureSmpLine, measureSmpText, SCRIPT_SIZE_RATIO, tokenizeSmpText } from '../../utils/smpSymbolMapper.ts'
 import type { SmpTextLine, SmpTextOptions, SmpTextStyle } from '../../utils/smpSymbolMapper.ts'
+import { getCurveDrawStyle } from '../../utils/analyze/curveRender.ts'
 import { getLegendTextAnchor, getLegendTextOptions, legendRenderFontSize } from './legendText.ts'
 import type { LegendTextAnchor } from './legendText.ts'
-import { isSeriesLegendText } from './dataset.ts'
+import { getRawDatasetCoords, isSeriesLegendText } from './dataset.ts'
 import { createOverlayEl, createSVGElement } from './svg.ts'
 import type { PlotRenderContext } from './svg.ts'
-import { createSeriesSymbol, getLineDashArray } from './symbols.ts'
+import { createSeriesSymbol, getLineDashArray, resolveBrushFill } from './symbols.ts'
 import { seriesPitchMm } from './series.ts'
 import { getPlotOverlay, svgLegendBoxMap } from './state.ts'
 import type { LegendCellBox } from './state.ts'
-import { isReadValueMode, isTrimmingMode } from './modes.ts'
+import { isMaskingMode, isReadValueMode, isTrimmingMode } from './modes.ts'
 import {
   isObjectSelected,
   setSelectedAnnotationIndex,
   setSelectedLegendIndex,
   setSelectedPlotSvg,
+  toggleObjectSelection,
 } from './selection.ts'
 import { isPropertyTabMode } from './transform.ts'
 import { startGroupDrag } from './drag.ts'
@@ -62,6 +65,68 @@ function applySvgTextStyle(element: SVGElement, style: SmpTextStyle): void {
   element.setAttribute('font-weight', String(style.fontWeight))
   element.setAttribute('font-style', style.fontStyle)
   element.setAttribute('fill', style.color)
+  const decorations: string[] = []
+  if (style.underline) decorations.push('underline')
+  if (style.overline) decorations.push('overline')
+  if (decorations.length > 0) element.setAttribute('text-decoration', decorations.join(' '))
+}
+
+function resolveLegendDataset(datasets: Dataset[], rawIndex: number): Dataset | undefined {
+  if (rawIndex === 0) return datasets.find((d) => d.options?.show !== false) ?? datasets[0]
+  return datasets[rawIndex - 1]
+}
+
+function formatDateMacro(upper: boolean): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return upper ? `${y}/${m}/${d}` : `${m}/${d}/${String(y).slice(-2)}`
+}
+
+function formatTimeMacro(upper: boolean): string {
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  const ss = String(now.getSeconds()).padStart(2, '0')
+  return upper ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`
+}
+
+function expandSmpTextMacros(rawStr: string, smpDoc: SmpPlotDoc | undefined, datasets: Dataset[]): string {
+  if (!rawStr || !rawStr.includes('%')) return rawStr
+  return rawStr
+    .replace(/%(\d{2})C(\d{2})(\d{2})/g, (_m, dsStr, rowStr, colStr) => {
+      const ds = resolveLegendDataset(datasets, parseInt(dsStr, 10))
+      if (!ds) return ''
+      const rows = ds.rawLines && ds.rawLines.length > 0 ? ds.rawLines : getRawDatasetCoords(ds).keptRows
+      const rowIdx = Math.max(0, parseInt(rowStr, 10) - 1)
+      const colIdx = parseInt(colStr, 10)
+      const row = rows[rowIdx]
+      if (!row) return ''
+      const text = colIdx === 0 ? row.join(' ') : (row[colIdx - 1] ?? '')
+      return literalSmpText(text)
+    })
+    .replace(/%(\d{2})([Nn])/g, (_m, dsStr, ch) => {
+      const ds = resolveLegendDataset(datasets, parseInt(dsStr, 10))
+      const label = (ds?.smpSeriesName || ds?.fileName || ds?.name || `Series ${dsStr}`).replace(/^.*[\\/]/, '')
+      return literalSmpText(ch === 'N' ? label.toUpperCase() : label.toLowerCase())
+    })
+    .replace(/%(\d{2})([Dd])/g, (_m, dsStr, ch) => {
+      const ds = resolveLegendDataset(datasets, parseInt(dsStr, 10))
+      const match = (ds?.smpDataHeaderRest || '').match(/\d{2,4}[/-]\d{1,2}[/-]\d{1,2}/)
+      return literalSmpText(match ? match[0] : formatDateMacro(ch === 'D'))
+    })
+    .replace(/%(\d{2})([Tt])/g, (_m, dsStr, ch) => {
+      const ds = resolveLegendDataset(datasets, parseInt(dsStr, 10))
+      const match = (ds?.smpDataHeaderRest || '').match(/\d{1,2}:\d{2}(?::\d{2})?/)
+      return literalSmpText(match ? match[0] : formatTimeMacro(ch === 'T'))
+    })
+    .replace(/%([Nn])(?![0-9A-Za-z])/g, (_m, ch) => {
+      const name = (smpDoc?.name || 'PLOT.SMP').replace(/^.*[\\/]/, '')
+      return literalSmpText(ch === 'N' ? name.toUpperCase() : name.toLowerCase())
+    })
+    .replace(/%([DdMm])(?![0-9A-Za-z])/g, (_m, ch) => literalSmpText(formatDateMacro(ch === 'D' || ch === 'M')))
+    .replace(/%([TtVv])(?![0-9A-Za-z])/g, (_m, ch) => literalSmpText(formatTimeMacro(ch === 'T' || ch === 'V')))
 }
 
 function createShowBgPlate(
@@ -171,7 +236,8 @@ function renderSvgText(
   anchor: TextAnchor,
   rotation: number,
   cursor: string,
-  showBg: boolean = false
+  showBg: boolean = false,
+  scaleY: number = 1
 ): RichTextLayout {
   const lines: SmpTextLine[] = tokenizeSmpText(rawText || '', options)
   const fontSize = options.fontSize && options.fontSize > 0 ? options.fontSize : 16
@@ -194,11 +260,16 @@ function renderSvgText(
   group.appendChild(hitArea)
 
   const textNodes: SVGTextElement[] = []
+  let currentY = firstY
 
   lines.forEach((line, lineIndex) => {
+    if (lineIndex > 0) {
+      const prevSpacing = lines[lineIndex - 1].lineSpacingMm
+      currentY += prevSpacing !== undefined ? prevSpacing * scaleY : metrics.lineHeight
+    }
     const text = createSVGElement('text')
     text.setAttribute('x', String(x))
-    text.setAttribute('y', String(firstY + lineIndex * metrics.lineHeight))
+    text.setAttribute('y', String(currentY))
     text.setAttribute('text-anchor', anchor)
     text.setAttribute('dominant-baseline', 'auto')
     text.setAttribute('alignment-baseline', 'baseline')
@@ -312,7 +383,7 @@ function addLegendSelectionOverlay(
 }
 
 export function renderLegend(ctx: PlotRenderContext): void {
-  const { svg, smpDoc, margin, plotW, plotH, scaleX, processedDatasets } = ctx
+  const { svg, smpDoc, margin, plotW, plotH, scaleX, scaleY, processedDatasets } = ctx
   svg.setAttribute('overflow', 'visible')
 
   if (smpDoc && smpDoc.legendItems.length === 0) {
@@ -372,7 +443,13 @@ export function renderLegend(ctx: PlotRenderContext): void {
 
     const handleLegendMouseDown = (event: MouseEvent) => {
       if (event.button !== 0) return
-      if (isTrimmingMode() || isReadValueMode() || isPropertyTabMode()) return
+      if (isTrimmingMode() || isMaskingMode() || isReadValueMode() || isPropertyTabMode()) return
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        event.preventDefault()
+        event.stopPropagation()
+        toggleObjectSelection({ kind: 'legend', svg, itemIdx })
+        return
+      }
       const wasSelected = isObjectSelected({ kind: 'legend', svg, itemIdx })
       const now = Date.now()
       if (now - lastClickTime < 350 || event.detail >= 2) {
@@ -403,64 +480,87 @@ export function renderLegend(ctx: PlotRenderContext): void {
       const rawLines = (item.text || '').replace(/\\n/g, '\n').split(/\r?\n/)
       const seriesLayouts: SeriesTextLayout[] = []
       const legFontSize = legendRenderFontSize(item)
-      const sampleLength = legFontSize * 2
-      const textOptions = getLegendTextOptions(item, legFontSize, '#000000')
+      let sampleLength = legFontSize * 2
+      const textOptions = getLegendTextOptions(item, legFontSize, item.color || '#000000')
       let lineIndex = 0
 
       rawLines.forEach((lineStr) => {
-        const head = lineStr.match(/%(\d+)E/)
+        const lenMatch = lineStr.match(/%[Hh](\d{1,3})/)
+        if (lenMatch) {
+          const mm = parseInt(lenMatch[1], 10) / 10
+          if (Number.isFinite(mm) && mm > 0) sampleLength = mm * scaleX
+        }
+        const cleanedLine = lineStr.replace(/%[Hh]\d{1,3}/g, '')
+        const head = cleanedLine.match(/%(\d+)([EFef])/)
         if (!head) return
-        const idx = parseInt(head[1], 10) - 1
-        const ds = processedDatasets[idx]
-        const labelText = lineStr
-          .replace(/%(\d+)N/g, (_match, n) => {
-            const dataset = processedDatasets[parseInt(n, 10) - 1]
-            const label = dataset?.smpSeriesName || dataset?.fileName || dataset?.name || `Series ${n}`
-            return literalSmpText(label.replace(/^.*[\\/]/, '').toUpperCase())
-          })
-          .replace(/%(\d+)E/g, '')
-          .trim()
+        const rawIdx = parseInt(head[1], 10)
+        const isCurveSample = head[2] === 'F' || head[2] === 'f'
+        const ds = resolveLegendDataset(processedDatasets, rawIdx)
+        const labelText = expandSmpTextMacros(
+          cleanedLine.replace(/%(\d+)[EFef]/g, '').trim(),
+          smpDoc,
+          processedDatasets
+        )
 
         const baselineY = py + lineIndex * legFontSize
         lineIndex++
-        const labelLayout = renderSvgText(legGroup, labelText, px + sampleLength, baselineY, textOptions, 'start', 0, cursor, item.showBg === true)
+        const labelLayout = renderSvgText(legGroup, labelText, px + sampleLength, baselineY, textOptions, 'start', 0, cursor, item.showBg === true, scaleY)
         labelLayout.group.addEventListener('mousedown', handleLegendMouseDown)
         labelLayout.group.addEventListener('dblclick', openTitleModal)
         const midY = labelLayout.ink ? labelLayout.ink.y + labelLayout.ink.height / 2 : baselineY - legFontSize * 0.35
 
         if (ds) {
-          const color = ds.options?.lineColor || ds.color || '#000000'
-          const legWidthMm = ds.options?.width ?? (ds.smpSeriesStylePrefix ? ds.smpSeriesStylePrefix / 100 : 0.6)
-          const legStrokeW = Math.max(0.4, Number((legWidthMm * scaleX).toFixed(2)))
-          const lineType = ds.options?.lineType || 'solid'
-          if (lineType !== 'no_line') {
+          if (isCurveSample) {
+            const cStyle = getCurveDrawStyle(ds)
+            const legStrokeW = Math.max(0.4, Number((cStyle.width * scaleX).toFixed(2)))
             const legLine = createSVGElement('line')
             legLine.setAttribute('x1', String(px))
             legLine.setAttribute('y1', String(midY))
             legLine.setAttribute('x2', String(px + sampleLength))
             legLine.setAttribute('y2', String(midY))
-            legLine.setAttribute('stroke', color)
+            legLine.setAttribute('stroke', cStyle.color)
             legLine.setAttribute('stroke-width', String(legStrokeW))
             legLine.setAttribute('stroke-linecap', 'round')
-            const dashArray = getLineDashArray(lineType, legStrokeW, seriesPitchMm(ds) * scaleX)
+            const dashArray = getLineDashArray(cStyle.lineType, legStrokeW, cStyle.pitch * scaleX)
             if (dashArray !== 'none') legLine.setAttribute('stroke-dasharray', dashArray)
             legLine.style.cursor = cursor
             legLine.addEventListener('mousedown', handleLegendMouseDown)
             legLine.addEventListener('dblclick', openTitleModal)
             legGroup.insertBefore(legLine, labelLayout.group)
-          }
+          } else {
+            const color = ds.options?.lineColor || ds.color || '#000000'
+            const legWidthMm = ds.options?.width ?? (ds.smpSeriesStylePrefix ? ds.smpSeriesStylePrefix / 100 : 0.6)
+            const legStrokeW = Math.max(0.4, Number((legWidthMm * scaleX).toFixed(2)))
+            const lineType = ds.options?.lineType || 'solid'
+            if (lineType !== 'no_line') {
+              const legLine = createSVGElement('line')
+              legLine.setAttribute('x1', String(px))
+              legLine.setAttribute('y1', String(midY))
+              legLine.setAttribute('x2', String(px + sampleLength))
+              legLine.setAttribute('y2', String(midY))
+              legLine.setAttribute('stroke', color)
+              legLine.setAttribute('stroke-width', String(legStrokeW))
+              legLine.setAttribute('stroke-linecap', 'round')
+              const dashArray = getLineDashArray(lineType, legStrokeW, seriesPitchMm(ds) * scaleX)
+              if (dashArray !== 'none') legLine.setAttribute('stroke-dasharray', dashArray)
+              legLine.style.cursor = cursor
+              legLine.addEventListener('mousedown', handleLegendMouseDown)
+              legLine.addEventListener('dblclick', openTitleModal)
+              legGroup.insertBefore(legLine, labelLayout.group)
+            }
 
-          const plotType = ds.options?.plotType || 'no_dot'
-          if (plotType !== 'no_dot' && plotType !== 'none' && plotType !== 'bar') {
-            const dotColor = ds.options?.dotColor || color
-            const paintColor = ds.options?.paintColor || '#ffffff'
-            const radius = ds.options?.size || 3
-            const symbol = createSeriesSymbol(plotType, px + sampleLength / 2, midY, radius, dotColor, paintColor, legStrokeW)
-            if (symbol) {
-              symbol.style.cursor = cursor
-              symbol.addEventListener('mousedown', handleLegendMouseDown)
-              symbol.addEventListener('dblclick', openTitleModal)
-              legGroup.insertBefore(symbol, labelLayout.group)
+            const plotType = ds.options?.plotType || 'no_dot'
+            if (plotType !== 'no_dot' && plotType !== 'none' && plotType !== 'bar') {
+              const dotColor = ds.options?.dotColor || color
+              const paintColor = resolveBrushFill(svg, ds.options?.brush, ds.options?.paintColor || '#ffffff', dotColor)
+              const radius = ds.options?.size || 3
+              const symbol = createSeriesSymbol(plotType, px + sampleLength / 2, midY, radius, dotColor, paintColor, legStrokeW)
+              if (symbol) {
+                symbol.style.cursor = cursor
+                symbol.addEventListener('mousedown', handleLegendMouseDown)
+                symbol.addEventListener('dblclick', openTitleModal)
+                legGroup.insertBefore(symbol, labelLayout.group)
+              }
             }
           }
         }
@@ -495,12 +595,12 @@ export function renderLegend(ctx: PlotRenderContext): void {
       const legGroup = createSVGElement('g')
       legGroup.setAttribute('data-legend-item', String(itemIdx))
       legGroup.style.cursor = cursor
-      const rawStr = item.rawText || item.text || ''
+      const rawStr = expandSmpTextMacros(item.rawText || item.text || '', smpDoc, processedDatasets)
       const fontSize = legendRenderFontSize(item)
       const textOptions = getLegendTextOptions(item, fontSize, item.color || '#000000')
       const anchor: TextAnchor = item.align ? getLegendTextAnchor(item) : 'start'
       svg.appendChild(legGroup)
-      const layout = renderSvgText(legGroup, rawStr, px, py, textOptions, anchor, rotation, cursor, item.showBg === true)
+      const layout = renderSvgText(legGroup, rawStr, px, py, textOptions, anchor, rotation, cursor, item.showBg === true, scaleY)
       layout.group.addEventListener('mousedown', handleLegendMouseDown)
       layout.group.addEventListener('dblclick', openTitleModal)
       if (layout.ink) {

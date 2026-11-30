@@ -24,19 +24,62 @@ function expressionParameterMask(expr: string): boolean[] {
 
 function flagsParameterMask(flagsLine: string | undefined): boolean[] | undefined {
   if (!flagsLine) return undefined
-  const values: boolean[] = []
+  const parts: string[] = []
   flagsLine.trim().split(/\s+/).forEach((token) => {
     token.split(/[|,]/).forEach((part) => {
-      if (part === '0' || part === '1') values.push(part === '1')
+      if (part !== '') parts.push(part)
     })
   })
-  if (values.length < 2) return undefined
+  if (parts.length < 2 || !parts.every((part) => part === '0' || part === '1')) return undefined
   const mask = Array<boolean>(USER_CONSTANT_COUNT).fill(false)
-  for (let i = 0; i < USER_CONSTANT_COUNT; i++) mask[i] = values[i] ?? false
+  for (let i = 0; i < USER_CONSTANT_COUNT; i++) mask[i] = parts[i] === '1'
   return mask.some(Boolean) ? mask : undefined
 }
 
-export function inferUserFunctionActiveMask(expr: string, flagsLine?: string): boolean[] {
+function derivsParameterMask(derivs: readonly string[] | undefined): boolean[] | undefined {
+  if (!derivs || !derivs.some((d) => /^[01]\|/.test(d.trim()))) return undefined
+  const mask = Array<boolean>(USER_CONSTANT_COUNT).fill(false)
+  for (let i = 0; i < USER_CONSTANT_COUNT && i < derivs.length; i++) {
+    mask[i] = derivs[i].trim().startsWith('1|')
+  }
+  return mask.some(Boolean) ? mask : undefined
+}
+
+export function parseUserFunctionInitials(flagsLine?: string, fallback?: readonly number[]): number[] {
+  const tokens = (flagsLine || '').trim().split(/\s+/).filter(Boolean)
+  if (!flagsParameterMask(flagsLine) && tokens.length >= 4) {
+    const count = parseInt(tokens[0], 10)
+    if (Number.isInteger(count) && count >= 1 && count <= USER_CONSTANT_COUNT && tokens.length >= count + 2) {
+      const parsed = Array<number>(USER_CONSTANT_COUNT).fill(0)
+      let valid = true
+      for (let i = 0; i < count; i++) {
+        const v = parseFloat(tokens[2 + i])
+        if (!Number.isFinite(v)) {
+          valid = false
+          break
+        }
+        parsed[i] = v
+      }
+      if (valid) return parsed
+    }
+  }
+  if (fallback && fallback.some((v) => Number.isFinite(v) && v !== 0)) {
+    const out = Array<number>(USER_CONSTANT_COUNT).fill(0)
+    for (let i = 0; i < USER_CONSTANT_COUNT && i < fallback.length; i++) {
+      out[i] = Number.isFinite(fallback[i]) ? fallback[i] : 0
+    }
+    return out
+  }
+  return [1, 1, 0, 0, 0, 0, 0, 0, 0]
+}
+
+export function inferUserFunctionActiveMask(
+  expr: string,
+  flagsLine?: string,
+  derivs?: readonly string[]
+): boolean[] {
+  const fromDerivs = derivsParameterMask(derivs)
+  if (fromDerivs) return fromDerivs
   const flags = flagsParameterMask(flagsLine)
   if (flags) return flags
   const expression = expressionParameterMask(expr)
@@ -67,6 +110,12 @@ function residuals(
 // value used to be the only thing protecting it.
 const MIN_DERIV_STEP = 1e-6
 
+function stripNativeDerivPrefix(derivExpr: string | undefined): string {
+  if (!derivExpr) return ''
+  const trimmed = derivExpr.trim()
+  return /^[01]\|/.test(trimmed) ? trimmed.slice(2).trim() : trimmed
+}
+
 function derivativeValue(
   expr: string,
   derivExpr: string | undefined,
@@ -74,8 +123,9 @@ function derivativeValue(
   constants: number[],
   x: number
 ): number {
-  if (derivExpr && derivExpr.trim()) {
-    const supplied = evaluateMathExprWithConstants(derivExpr, x, 'x', constants)
+  const cleaned = stripNativeDerivPrefix(derivExpr)
+  if (cleaned) {
+    const supplied = evaluateMathExprWithConstants(cleaned, x, 'x', constants)
     return isFinite(supplied) ? supplied : 0
   }
   const h = Math.max(MIN_DERIV_STEP, Math.abs(constants[k]) * 1e-6)

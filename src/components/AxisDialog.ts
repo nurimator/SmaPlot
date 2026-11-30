@@ -1,13 +1,25 @@
 import type { SmpAxisSpec, SmpPlotDoc } from '../types.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 import { AXIS_SCALE_TYPE_CODES, axisScaleTypeName, computeAutoStep, computeLogAutoStep, isLogScaleType } from '../utils/scale.ts'
-import { getPlotSmpDoc, getSelectedPlotSvg, setAxisSync, updatePlotVisual } from './plot/index.ts'
+import { readAxisLabelFormat, readAxisRange, writeAxisLabelFormat, writeAxisRange } from '../utils/axisLabels.ts'
+import { activeSvgs, clearPlotScale, getPlotSmpDoc, getSelectedPlotSvg, setAxisSync, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 
 type AxisTarget = 'x' | 'y' | 'u' | 'r'
 
 let currentAxisTarget: AxisTarget = 'x'
 let currentTargetSvg: SVGSVGElement | null = null
+const linkOtherGraph: Record<AxisTarget, boolean> = { x: false, y: false, u: false, r: false }
+
+function parseIntOr(raw: string | undefined, fallback: number): number {
+  const v = parseInt(raw ?? '', 10)
+  return Number.isFinite(v) ? v : fallback
+}
+
+function parseFloatOr(raw: string | undefined, fallback: number): number {
+  const v = parseFloat(raw ?? '')
+  return Number.isFinite(v) ? v : fallback
+}
 
 function syncAxisPair(source: SmpAxisSpec, target: SmpAxisSpec): void {
   target.min = source.min
@@ -37,9 +49,6 @@ function syncAxisPair(source: SmpAxisSpec, target: SmpAxisSpec): void {
   target.minorColor = source.minorColor
   target.minorStyle = source.minorStyle
 
-  target.shiftRight = source.shiftRight
-  target.shiftDown = source.shiftDown
-
   target.fontSize = source.fontSize
   target.fontFamily = source.fontFamily
   target.fontWeight = source.fontWeight
@@ -52,6 +61,8 @@ function syncAxisPair(source: SmpAxisSpec, target: SmpAxisSpec): void {
   target.rawFixedTail = source.rawFixedTail
   target.rawLine2Tail = source.rawLine2Tail
   target.rawFontExtra = source.rawFontExtra
+  target.hasLabelFormula = source.hasLabelFormula
+  target.labelFormula = source.labelFormula
 }
 
 export function initAxisDialog(overlayEl: HTMLElement): void {
@@ -61,6 +72,7 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   if (dialogEl && headerEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#applyAxisBtn')
 
   const closeBtn = overlayEl.querySelector('#closeAxisDialogBtn')
   const cancelBtn = overlayEl.querySelector('#cancelAxisBtn')
@@ -74,6 +86,7 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   const axisIncrement = overlayEl.querySelector<HTMLInputElement>('#axisIncrement')
   const axisDivision = overlayEl.querySelector<HTMLInputElement>('#axisDivision')
   const axisSync = overlayEl.querySelector<HTMLInputElement>('#axisSync')
+  const axisLinkOther = overlayEl.querySelector<HTMLInputElement>('#axisLinkOther')
   const axisTypeInputs = Array.from(overlayEl.querySelectorAll<HTMLInputElement>('input[name="axisType"]'))
 
   const axisMajorIn = overlayEl.querySelector<HTMLInputElement>('#axisMajorIn')
@@ -83,6 +96,10 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   const axisMajorWidth = overlayEl.querySelector<HTMLInputElement>('#axisMajorWidth')
   const axisMajorStyle = overlayEl.querySelector<HTMLSelectElement>('#axisMajorStyle')
   const axisMajorLength = overlayEl.querySelector<HTMLInputElement>('#axisMajorLength')
+  const axisDrawLimitation = overlayEl.querySelector<HTMLInputElement>('#axisDrawLimitation')
+  const axisRangeMin = overlayEl.querySelector<HTMLInputElement>('#axisRangeMin')
+  const axisRangeMax = overlayEl.querySelector<HTMLInputElement>('#axisRangeMax')
+  const axisCrossingPoint = overlayEl.querySelector<HTMLSelectElement>('#axisCrossingPoint')
 
   const axisMinorIn = overlayEl.querySelector<HTMLInputElement>('#axisMinorIn')
   const axisMinorOut = overlayEl.querySelector<HTMLInputElement>('#axisMinorOut')
@@ -92,6 +109,9 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   const axisMinorLength = overlayEl.querySelector<HTMLInputElement>('#axisMinorLength')
 
   const axisDrawLabels = overlayEl.querySelector<HTMLInputElement>('#axisDrawLabels')
+  const axisZeroDraw = overlayEl.querySelector<HTMLInputElement>('#axisZeroDraw')
+  const axisDrawExponent = overlayEl.querySelector<HTMLInputElement>('#axisDrawExponent')
+  const axisZeroAsZero = overlayEl.querySelector<HTMLInputElement>('#axisZeroAsZero')
   const axisFontFamily = overlayEl.querySelector<HTMLSelectElement>('#axisFontFamily')
   const axisLabelColor = overlayEl.querySelector<HTMLInputElement>('#axisLabelColor')
   const axisFontStyle = overlayEl.querySelector<HTMLSelectElement>('#axisFontStyle')
@@ -100,6 +120,11 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   const axisShiftDown = overlayEl.querySelector<HTMLInputElement>('#axisShiftDown')
   const axisAddPlusSign = overlayEl.querySelector<HTMLInputElement>('#axisAddPlusSign')
   const axisMergeZeroLabels = overlayEl.querySelector<HTMLInputElement>('#axisMergeZeroLabels')
+  const axisLabel1 = overlayEl.querySelector<HTMLInputElement>('#axisLabel1')
+  const axisLabel2 = overlayEl.querySelector<HTMLInputElement>('#axisLabel2')
+  const axisInterval = overlayEl.querySelector<HTMLInputElement>('#axisInterval')
+  const axisFigures = overlayEl.querySelector<HTMLInputElement>('#axisFigures')
+  const axisDecimals = overlayEl.querySelector<HTMLInputElement>('#axisDecimals')
 
   const ensureTopAxis = (smpDoc: SmpPlotDoc): SmpAxisSpec => {
     if (!smpDoc.axisTop) {
@@ -163,13 +188,17 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
 
     if (axisAutoStep) {
       targetSpec.autoStep = axisAutoStep.checked
-      if (axisIncrement) axisIncrement.disabled = axisAutoStep.checked
     }
 
     if (targetSpec.logScale) {
-      if (targetSpec.autoStep) targetSpec.step = computeLogAutoStep(targetSpec.min, targetSpec.max).increment
-      else if (!Number.isFinite(targetSpec.step) || Math.abs(targetSpec.step) <= 0) targetSpec.step = 1
-      if (axisIncrement) axisIncrement.value = String(Math.abs(targetSpec.step))
+      if (targetSpec.autoStep) {
+        targetSpec.step = computeLogAutoStep(targetSpec.min, targetSpec.max).increment
+        if (axisIncrement) axisIncrement.value = String(Math.abs(targetSpec.step))
+      } else {
+        const typed = Math.abs(parseFloat(axisIncrement?.value ?? ''))
+        if (Number.isFinite(typed) && typed > 0) targetSpec.step = typed
+        else if (!Number.isFinite(targetSpec.step) || Math.abs(targetSpec.step) <= 0) targetSpec.step = 1
+      }
     } else if (targetSpec.autoStep) {
       const auto = computeAutoStep(targetSpec.min, targetSpec.max)
       targetSpec.step = auto.increment
@@ -208,6 +237,30 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
     if (axisShiftDown && axisShiftDown.value !== '') targetSpec.shiftDown = parseFloat(axisShiftDown.value) || 0
     if (axisAddPlusSign) targetSpec.addPlusSign = axisAddPlusSign.checked
     if (axisMergeZeroLabels) smpDoc.mergeZeroLabels = axisMergeZeroLabels.checked
+    if (axisLinkOther) linkOtherGraph[currentAxisTarget] = axisLinkOther.checked
+
+    const crossVal = axisCrossingPoint?.value || 'auto'
+    const crossPos = crossVal === 'auto' ? -1 : parseIntOr(crossVal, -1)
+
+    writeAxisRange(targetSpec, {
+      limited: axisDrawLimitation?.checked ?? false,
+      startRatio: parseFloatOr(axisRangeMin?.value, 0) / 100,
+      endRatio: parseFloatOr(axisRangeMax?.value, 100) / 100,
+      crossPos,
+    })
+
+    const rawLabelCount = parseIntOr(axisLabel2?.value, -1)
+    writeAxisLabelFormat(targetSpec, {
+      addPlus: axisAddPlusSign?.checked ?? false,
+      zeroAsInt: axisZeroDraw?.checked ?? true,
+      keepZeros: axisZeroAsZero?.checked ?? false,
+      drawExponent: axisDrawExponent?.checked ?? true,
+      labelStart: Math.max(0, parseIntOr(axisLabel1?.value, 1) - 1),
+      labelCount: rawLabelCount < 0 ? -1 : rawLabelCount,
+      labelInterval: Math.max(1, parseIntOr(axisInterval?.value, 1)),
+      intDigits: Math.max(1, parseIntOr(axisFigures?.value, 5)),
+      fracDigits: Math.max(0, parseIntOr(axisDecimals?.value, 5)),
+    })
 
     if (currentAxisTarget === 'x' || currentAxisTarget === 'u') {
       const isSynced = axisSync ? axisSync.checked : true
@@ -233,6 +286,36 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
       setAxisSync(smpDoc, 'r', isSynced)
     }
 
+    if (linkOtherGraph[currentAxisTarget]) {
+      for (const otherSvg of activeSvgs) {
+        if (otherSvg === svg) continue
+        const otherDoc = getPlotSmpDoc(otherSvg)
+        if (!otherDoc) continue
+        const otherSpec =
+          currentAxisTarget === 'x' ? otherDoc.axisX
+            : currentAxisTarget === 'y' ? otherDoc.axisY
+              : currentAxisTarget === 'u' ? ensureTopAxis(otherDoc)
+                : ensureRightAxis(otherDoc)
+        otherSpec.autoStep = targetSpec.autoStep
+        otherSpec.min = targetSpec.min
+        otherSpec.max = targetSpec.max
+        otherSpec.step = targetSpec.step
+        otherSpec.subDivs = targetSpec.subDivs
+        otherSpec.scaleType = targetSpec.scaleType
+        otherSpec.logScale = targetSpec.logScale
+        if (currentAxisTarget === 'x' && otherDoc.syncWithU !== false && otherDoc.axisTop) {
+          syncAxisPair(otherDoc.axisX, otherDoc.axisTop)
+        } else if (currentAxisTarget === 'y' && otherDoc.syncWithR !== false && otherDoc.axisRight) {
+          syncAxisPair(otherDoc.axisY, otherDoc.axisRight)
+        } else if (currentAxisTarget === 'u' && otherDoc.syncWithU !== false) {
+          syncAxisPair(otherSpec, otherDoc.axisX)
+        } else if (currentAxisTarget === 'r' && otherDoc.syncWithR !== false) {
+          syncAxisPair(otherSpec, otherDoc.axisY)
+        }
+        updatePlotVisual(otherSvg)
+      }
+    }
+
     updatePlotVisual(svg)
     pushUndoState()
   }
@@ -247,12 +330,14 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
   })
 
   const allControls = [
-    axisDraw, axisFrom, axisTo, axisDivision, axisSync, ...axisTypeInputs,
+    axisDraw, axisFrom, axisTo, axisDivision, axisSync, axisLinkOther, ...axisTypeInputs,
 
     axisMajorIn, axisMajorOut, axisMajorColor, axisMajorWidth, axisMajorStyle, axisMajorLength,
+    axisDrawLimitation, axisRangeMin, axisRangeMax, axisCrossingPoint,
     axisMinorIn, axisMinorOut, axisMinorColor, axisMinorWidth, axisMinorStyle, axisMinorLength,
-    axisDrawLabels, axisFontFamily, axisLabelColor, axisFontStyle, axisFontSize, axisShiftRight, axisShiftDown,
-    axisAddPlusSign, axisMergeZeroLabels
+    axisDrawLabels, axisZeroDraw, axisDrawExponent, axisZeroAsZero,
+    axisFontFamily, axisLabelColor, axisFontStyle, axisFontSize, axisShiftRight, axisShiftDown,
+    axisAddPlusSign, axisMergeZeroLabels, axisLabel1, axisLabel2, axisInterval, axisFigures, axisDecimals
   ]
   allControls.forEach(ctrl => {
     ctrl?.addEventListener('change', () => applyAxisOptions(true))
@@ -268,21 +353,28 @@ export function initAxisDialog(overlayEl: HTMLElement): void {
         const autoSt = computeAutoStep(minVal, maxVal)
         if (axisIncrement) {
           axisIncrement.value = String(autoSt.increment)
-          axisIncrement.disabled = true
         }
         if (axisDivision) {
           axisDivision.value = String(autoSt.division)
         }
       }
-    } else if (axisIncrement) {
-      axisIncrement.disabled = false
     }
     applyAxisOptions()
   })
 
+  overlayEl.querySelector<HTMLButtonElement>('#axisAutoRangeBtn')?.addEventListener('click', () => {
+    const svg = currentTargetSvg || getSelectedPlotSvg()
+    if (!svg) return
+    const doc = getPlotSmpDoc(svg)
+    const syncedU = currentAxisTarget === 'u' && !!doc && doc.syncWithU !== false && doc.axisTop?.isSynced !== false
+    const syncedR = currentAxisTarget === 'r' && !!doc && doc.syncWithR !== false && doc.axisRight?.isSynced !== false
+    clearPlotScale(syncedU ? 'x' : syncedR ? 'y' : currentAxisTarget, svg)
+    showAxisDialog(overlayEl, currentAxisTarget, svg)
+    pushUndoState()
+  })
+
   axisIncrement?.addEventListener('input', () => {
     if (axisAutoStep) axisAutoStep.checked = false
-    if (axisIncrement) axisIncrement.disabled = false
     applyAxisOptions()
   })
 
@@ -383,20 +475,19 @@ export function showAxisDialog(
       const axisAddPlusSign = overlayEl.querySelector<HTMLInputElement>('#axisAddPlusSign')
       const axisMergeZeroLabels = overlayEl.querySelector<HTMLInputElement>('#axisMergeZeroLabels')
 
+      const rangeSpec = isSynced && axisType === 'u' ? smpDoc.axisX : isSynced && axisType === 'r' ? smpDoc.axisY : spec
+
       if (axisSync) axisSync.checked = isSynced
       axisTypeInputs.forEach((input) => { input.checked = false })
-      const typeInput = axisTypeInputs.find((input) => input.value === axisScaleTypeName(spec.scaleType, spec.logScale))
+      const typeInput = axisTypeInputs.find((input) => input.value === axisScaleTypeName(rangeSpec.scaleType, rangeSpec.logScale))
       if (typeInput) typeInput.checked = true
       if (axisDraw) axisDraw.checked = spec.showTicks !== false
 
-      if (axisFrom) axisFrom.value = String(spec.min)
-      if (axisTo) axisTo.value = String(spec.max)
-      if (axisAutoStep) axisAutoStep.checked = spec.autoStep ?? false
-      if (axisIncrement) {
-        axisIncrement.value = String(Math.abs(spec.step))
-        axisIncrement.disabled = spec.autoStep ?? false
-      }
-      if (axisDivision) axisDivision.value = String(spec.subDivs || 5)
+      if (axisFrom) axisFrom.value = String(rangeSpec.min)
+      if (axisTo) axisTo.value = String(rangeSpec.max)
+      if (axisAutoStep) axisAutoStep.checked = rangeSpec.autoStep ?? false
+      if (axisIncrement) axisIncrement.value = String(Math.abs(rangeSpec.step))
+      if (axisDivision) axisDivision.value = String(rangeSpec.subDivs || 5)
 
       if (axisMajorIn) axisMajorIn.checked = spec.majorIn ?? (spec.insideTicks !== false)
       if (axisMajorOut) axisMajorOut.checked = spec.majorOut ?? false
@@ -423,10 +514,58 @@ export function showAxisDialog(
       if (axisShiftDown) axisShiftDown.value = String(spec.shiftDown || 0)
       if (axisAddPlusSign) axisAddPlusSign.checked = spec.addPlusSign ?? false
       if (axisMergeZeroLabels) axisMergeZeroLabels.checked = !!smpDoc.mergeZeroLabels
+
+      const axisLinkOther = overlayEl.querySelector<HTMLInputElement>('#axisLinkOther')
+      const axisDrawLimitation = overlayEl.querySelector<HTMLInputElement>('#axisDrawLimitation')
+      const axisRangeMin = overlayEl.querySelector<HTMLInputElement>('#axisRangeMin')
+      const axisRangeMax = overlayEl.querySelector<HTMLInputElement>('#axisRangeMax')
+      const axisCrossingPoint = overlayEl.querySelector<HTMLSelectElement>('#axisCrossingPoint')
+      const axisZeroDraw = overlayEl.querySelector<HTMLInputElement>('#axisZeroDraw')
+      const axisDrawExponent = overlayEl.querySelector<HTMLInputElement>('#axisDrawExponent')
+      const axisZeroAsZero = overlayEl.querySelector<HTMLInputElement>('#axisZeroAsZero')
+      const axisLabel1 = overlayEl.querySelector<HTMLInputElement>('#axisLabel1')
+      const axisLabel2 = overlayEl.querySelector<HTMLInputElement>('#axisLabel2')
+      const axisInterval = overlayEl.querySelector<HTMLInputElement>('#axisInterval')
+      const axisFigures = overlayEl.querySelector<HTMLInputElement>('#axisFigures')
+      const axisDecimals = overlayEl.querySelector<HTMLInputElement>('#axisDecimals')
+
+      const range = readAxisRange(spec)
+      const fmt = readAxisLabelFormat(spec)
+      if (axisLinkOther) axisLinkOther.checked = linkOtherGraph[axisType]
+      if (axisDrawLimitation) axisDrawLimitation.checked = range.limited
+      if (axisRangeMin) axisRangeMin.value = String(Math.round(range.startRatio * 100))
+      if (axisRangeMax) axisRangeMax.value = String(Math.round(range.endRatio * 100))
+      if (axisCrossingPoint) {
+        axisCrossingPoint.querySelectorAll('option[data-custom="1"]').forEach((o) => o.remove())
+        const crossStr = range.crossPos < 0 ? 'auto' : String(range.crossPos)
+        if (!Array.from(axisCrossingPoint.options).some((o) => o.value === crossStr)) {
+          const opt = document.createElement('option')
+          opt.value = crossStr
+          opt.dataset.custom = '1'
+          opt.textContent = `${Number((range.crossPos / 100).toFixed(2))}%`
+          axisCrossingPoint.appendChild(opt)
+        }
+        axisCrossingPoint.value = crossStr
+      }
+      if (axisZeroDraw) axisZeroDraw.checked = fmt.zeroAsInt
+      if (axisZeroAsZero) axisZeroAsZero.checked = fmt.keepZeros
+      if (axisDrawExponent) axisDrawExponent.checked = fmt.drawExponent
+      if (axisLabel1) axisLabel1.value = String(fmt.labelStart + 1)
+      if (axisLabel2) axisLabel2.value = String(fmt.labelCount)
+      if (axisInterval) axisInterval.value = String(fmt.labelInterval)
+      if (axisFigures) axisFigures.value = String(fmt.intDigits)
+      if (axisDecimals) axisDecimals.value = String(fmt.fracDigits)
     }
   }
 
   overlayEl.style.display = 'flex'
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#axisDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  const fromEl = overlayEl.querySelector<HTMLInputElement>('#axisFrom')
+  if (fromEl && overlayEl.querySelector('#tab-axis-scale')?.classList.contains('active')) {
+    fromEl.focus()
+    fromEl.select()
+  }
 }
 
 export function hideAxisDialog(overlayEl: HTMLElement): void {

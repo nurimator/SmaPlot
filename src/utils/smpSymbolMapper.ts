@@ -690,6 +690,8 @@ export interface SmpTextStyle {
   script: SmpTextScript
   xOffset: number
   yOffset: number
+  underline?: boolean
+  overline?: boolean
 }
 
 export interface SmpTextRun {
@@ -699,6 +701,7 @@ export interface SmpTextRun {
 
 export interface SmpTextLine {
   runs: SmpTextRun[]
+  lineSpacingMm?: number
 }
 
 interface SmpTextState {
@@ -710,6 +713,10 @@ interface SmpTextState {
   secondaryFontStyle: 'normal' | 'italic'
   italic: boolean
   bold: boolean
+  underline: boolean
+  overline: boolean
+  overrideFontFamily: string
+  lineSpacingMm: number | undefined
   script: SmpTextScript
   fontMode: 'base' | 'greek' | 'latin'
   xOffset: number
@@ -895,6 +902,8 @@ function createTextState(options: SmpTextOptions): SmpTextState {
       script: 'normal',
       xOffset: 0,
       yOffset: 0,
+      underline: false,
+      overline: false,
     },
     secondaryFontFamily: options.secondaryFontFamily?.trim() || '',
     symbolFontFamily: options.symbolFontFamily?.trim() || '',
@@ -903,6 +912,10 @@ function createTextState(options: SmpTextOptions): SmpTextState {
     secondaryFontStyle: normalizeTextStyle(options.secondaryFontStyle ?? options.fontStyle),
     italic: false,
     bold: false,
+    underline: false,
+    overline: false,
+    overrideFontFamily: '',
+    lineSpacingMm: undefined,
     script: 'normal',
     fontMode: 'base',
     xOffset: 0,
@@ -915,6 +928,9 @@ function createTextState(options: SmpTextOptions): SmpTextState {
 function resetTextState(state: SmpTextState): void {
   state.italic = false
   state.bold = false
+  state.underline = false
+  state.overline = false
+  state.overrideFontFamily = ''
   state.script = 'normal'
   state.fontMode = 'base'
   state.sizeScale = 1
@@ -925,18 +941,20 @@ function resetTextState(state: SmpTextState): void {
 export const SCRIPT_SIZE_RATIO = 0.7
 
 function getTextStyle(state: SmpTextState, char: string): SmpTextStyle {
-  let fontFamily = state.base.fontFamily
+  let fontFamily = state.overrideFontFamily
+    ? joinFontFamilies(state.overrideFontFamily, state.base.fontFamily)
+    : state.base.fontFamily
   let fontSize = state.base.fontSize
   let fontWeight = state.base.fontWeight
   let fontStyle = state.base.fontStyle
   if (state.fontMode === 'greek') {
-    fontFamily = joinFontFamilies(state.symbolFontFamily, state.secondaryFontFamily, state.base.fontFamily)
+    fontFamily = joinFontFamilies(state.symbolFontFamily, state.secondaryFontFamily, fontFamily)
     fontSize = state.secondaryFontSize
     fontWeight = state.secondaryFontWeight
     fontStyle = state.secondaryFontStyle
   }
   if (isGlyphChar(char)) {
-    fontFamily = joinFontFamilies(state.secondaryFontFamily, fontFamily, state.base.fontFamily)
+    fontFamily = joinFontFamilies(state.overrideFontFamily || state.secondaryFontFamily, fontFamily, state.base.fontFamily)
     fontSize = state.secondaryFontSize
     fontWeight = state.secondaryFontWeight
     fontStyle = state.secondaryFontStyle
@@ -951,6 +969,8 @@ function getTextStyle(state: SmpTextState, char: string): SmpTextStyle {
     script: state.script,
     xOffset: state.xOffset,
     yOffset: state.yOffset,
+    underline: state.underline,
+    overline: state.overline,
   }
 }
 
@@ -963,7 +983,9 @@ function sameTextStyle(a: SmpTextStyle, b: SmpTextStyle): boolean {
     a.color === b.color &&
     a.script === b.script &&
     a.xOffset === b.xOffset &&
-    a.yOffset === b.yOffset
+    a.yOffset === b.yOffset &&
+    !!a.underline === !!b.underline &&
+    !!a.overline === !!b.overline
   )
 }
 
@@ -1020,8 +1042,8 @@ function readSignedNumber(text: string, start: number): { value: number; end: nu
   return { value, end: decimal.end }
 }
 
-function pushTextLine(lines: SmpTextLine[]): void {
-  lines.push({ runs: [] })
+function pushTextLine(lines: SmpTextLine[], lineSpacingMm?: number): void {
+  lines.push(lineSpacingMm !== undefined ? { runs: [], lineSpacingMm } : { runs: [] })
 }
 
 const LITERAL_OPEN = '\u0001'
@@ -1048,18 +1070,23 @@ export function tokenizeSmpText(rawText: string, options: SmpTextOptions = {}): 
       continue
     }
 
-    if (char === '\\' && decoded[index + 1] === 'n') {
-      pushTextLine(lines)
+    if (char === '\\' && index + 1 < decoded.length) {
+      if (decoded[index + 1] === 'n') {
+        pushTextLine(lines, state.lineSpacingMm)
+        index += 2
+        continue
+      }
+      appendText(lines, state, decoded[index + 1], false)
       index += 2
       continue
     }
     if (char === '\r') {
-      pushTextLine(lines)
+      pushTextLine(lines, state.lineSpacingMm)
       index += decoded[index + 1] === '\n' ? 2 : 1
       continue
     }
     if (char === '\n') {
-      pushTextLine(lines)
+      pushTextLine(lines, state.lineSpacingMm)
       index++
       continue
     }
@@ -1073,6 +1100,39 @@ export function tokenizeSmpText(rawText: string, options: SmpTextOptions = {}): 
       }
       if (control === 'B') {
         state.bold = true
+        index += 2
+        continue
+      }
+      if (control === 'U') {
+        state.underline = !state.underline
+        index += 2
+        continue
+      }
+      if (control === 'L') {
+        state.overline = !state.overline
+        index += 2
+        continue
+      }
+      if (control === 'W') {
+        const spacing = readDecimal(decoded, index + 2, 3)
+        if (spacing && spacing.value > 0) {
+          state.lineSpacingMm = spacing.value / 10
+          lines[lines.length - 1].lineSpacingMm = state.lineSpacingMm
+          index = spacing.end
+          continue
+        }
+        appendText(lines, state, '%W', false)
+        index += 2
+        continue
+      }
+      if (control === 'J') {
+        const closeIdx = decoded.indexOf('%J', index + 2)
+        if (closeIdx >= 0) {
+          state.overrideFontFamily = decoded.slice(index + 2, closeIdx).trim()
+          index = closeIdx + 2
+          continue
+        }
+        appendText(lines, state, '%J', false)
         index += 2
         continue
       }

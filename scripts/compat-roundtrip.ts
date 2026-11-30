@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { parseSmpContent } from '../src/utils/smpParser.ts'
-import { serializeSmpDoc, serializeSmpProject } from '../src/utils/smpExporter.ts'
+import { encodeWindows1252, serializeSmpDoc, serializeSmpProject } from '../src/utils/smpExporter.ts'
 import type { SmpPlotDoc } from '../src/types.ts'
 
 // usage: node scripts/compat-roundtrip.ts [dir...] [--verbose] [--skip=<regex>]
@@ -19,7 +19,7 @@ const verbose = args.includes('--verbose')
 const skipArg = args.find((a) => a.startsWith('--skip='))
 const skip = skipArg ? new RegExp(skipArg.slice('--skip='.length), 'i') : null
 const roots = args.filter((a) => !a.startsWith('--'))
-if (roots.length === 0) roots.push('dummy-data')
+if (roots.length === 0) roots.push('scratch/parity-smp', 'scratch/parity-smp-en', 'scratch/parity-smp-fig')
 
 const decoder = new TextDecoder('windows-1252')
 
@@ -71,12 +71,14 @@ const rows: Row[] = []
 for (const file of files.sort()) {
   const name = relative(process.cwd(), file)
   if (skip && skip.test(name)) continue
-  const text = decoder.decode(readFileSync(file))
+  const source = readFileSync(file)
+  const text = decoder.decode(source)
   try {
     const first = serialize(parseSmpContent(text, name).smpMeta.docs)
     const second = serialize(parseSmpContent(first, name).smpMeta.docs)
     const d = diffLines(text.split(/\r?\n/), first.split(/\r?\n/))
-    const status = first === text ? 'OK' : d.total === 0 ? 'ORDER' : 'DIFF'
+    const sameBytes = Buffer.from(encodeWindows1252(first)).equals(source)
+    const status = first === text && sameBytes ? 'OK' : d.total === 0 && first !== text ? 'ORDER' : 'DIFF'
     rows.push({ file: name, status, diffs: d.total, stable: first === second, lines: d.lines })
   } catch (err) {
     rows.push({ file: name, status: 'FAIL', diffs: -1, stable: false, lines: [`threw: ${(err as Error).message}`] })

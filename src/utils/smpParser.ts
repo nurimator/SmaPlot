@@ -1,9 +1,17 @@
-import type { Dataset, SmpAxisSpec, SmpLegendItem, SmpLegendRawObject, SmpLineAnnotation, SmpMetadata, SmpPlotDoc } from '../types.ts'
+import type { Dataset, SmpAxisSpec, SmpFigureItem, SmpLegendItem, SmpLegendRawObject, SmpLineAnnotation, SmpMetadata, SmpPlotDoc } from '../types.ts'
 import { smpToUnicode } from './smpSymbolMapper.ts'
+import { binaryTextToBytes, bytesToDataUrl } from './smpFigure.ts'
 import { SYM_CODE_TO_PLOT } from './smpMarkerCodes.ts'
 import { sampleFunction as sampleFunctionSpec } from './analyze/functionSeries.ts'
-import { readDataCellPair, readDataColumns, splitDataFields } from './dataset.ts'
-import { parseExprTransformFlags, parseSeriesCountLine } from './smpSeriesSpec.ts'
+import { isCommentDataRow, readDataCellPair, readDataColumns, splitDataFields } from './dataset.ts'
+import {
+  brushFromFillSpec,
+  parseExprTransformFlags,
+  parseSeriesCountLine,
+  parseSeriesFillLine,
+  parseSeriesShowFlag,
+  parseSeriesStyleLine,
+} from './smpSeriesSpec.ts'
 import { isLogScaleType } from './scale.ts'
 
 export function bgrToHex(bgr: number): string {
@@ -118,6 +126,15 @@ function showBgFromPositionParts(parts: string[]): boolean | undefined {
   const flag = parts[3].trim()
   if (flag === '2') return true
   if (flag === '1') return false
+  return undefined
+}
+
+function alignFromPositionParts(parts: string[]): 'left' | 'center' | 'right' | undefined {
+  if (parts.length < 5) return undefined
+  const flag = parts[4].trim()
+  if (flag === '0') return 'left'
+  if (flag === '1') return 'center'
+  if (flag === '2') return 'right'
   return undefined
 }
 
@@ -348,8 +365,8 @@ function parseLegacyTitleSection(
 
     const xValue = parseFloat(positionParts[0])
     const yValue = parseFloat(positionParts[1])
-    const xNorm = Number.isFinite(xValue) && docWidth !== 0 ? Math.round((xValue / docWidth) * 10000) : 0
-    const yNorm = Number.isFinite(yValue) && docHeight !== 0 ? Math.round((yValue / docHeight) * 10000) : 0
+    const xNorm = Number.isFinite(xValue) && docWidth !== 0 ? (xValue / docWidth) * 10000 : 0
+    const yNorm = Number.isFinite(yValue) && docHeight !== 0 ? (yValue / docHeight) * 10000 : 0
     const font1 = parseLegacyFont(font1Line, fontFamily1)
     const font2 = parseLegacyFont(font2Line, fontFamily2, font1.size)
     const rawText = textLine
@@ -364,6 +381,7 @@ function parseLegacyTitleSection(
       yNorm,
       posTail: positionParts.slice(2).join(' '),
       showBg: showBgFromPositionParts(positionParts),
+      align: alignFromPositionParts(positionParts),
       rotation: font1.rotation,
       fontFamily: fontFamily1 || 'Times New Roman',
       fontFamily1: fontFamily1,
@@ -532,11 +550,11 @@ function parseDataBlockLines(lines: string[]): Record<string, SmpDataTable> {
 
     if (!activeDataHeader) continue
 
-    if (line.startsWith('#')) {
+    if (isCommentDataRow(line)) {
       const table = datasetsMap[activeDataHeader]
       commitPendingRows(table)
       table.rawLines.push([line])
-      ;(table.rawText ||= []).push(line)
+      ;(table.rawText ||= []).push(rawLine)
       continue
     }
 
@@ -632,7 +650,80 @@ function mergeDataTables(globalTables: Record<string, SmpDataTable>, localTables
   return merged
 }
 
-export function parseSmpContent(text: string, defaultFileName: string): ParseSmpResult {
+interface SmpBinaryBlock {
+  name: string
+  headerRest: string
+  binary: string
+  used?: boolean
+}
+
+const BINARY_DATA_HEADER = /^\[([^\]\r\n]+)\][ \t]+([^\r\n]*?[ \t]([0-9a-fA-F]{8})[ \t]+[0-9a-fA-F]{8})[ \t]*\r?\n/gm
+const FIGURE_RECORD_NAME = /^10[ \t]*\r?\n([^\r\n]+)\r?\n[ \t]*-?\d+[ \t]+-?\d+[ \t]+-?\d+[ \t]+-?\d+[ \t]*\r?\n/gm
+const END_OF_DATA = '[End of Data]'
+
+function extractBinaryDataBlocks(text: string): { text: string; blocks: SmpBinaryBlock[] } {
+  const blocks: SmpBinaryBlock[] = []
+  const pieces: string[] = []
+  const figureNames = new Set<string>()
+  for (const m of text.matchAll(FIGURE_RECORD_NAME)) figureNames.add(m[1].trim())
+  let copied = 0
+  BINARY_DATA_HEADER.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = BINARY_DATA_HEADER.exec(text))) {
+    const start = match.index + match[0].length
+    const end = start + parseInt(match[3], 16)
+    if (end > text.length || !text.startsWith(END_OF_DATA, end)) continue
+    const binary = text.slice(start, end)
+    if (!binary.includes('\u0000') && !figureNames.has(match[1].trim())) continue
+    blocks.push({ name: match[1].trim(), headerRest: match[2].trim(), binary })
+    pieces.push(text.slice(copied, start))
+    copied = end
+    BINARY_DATA_HEADER.lastIndex = end
+  }
+  if (blocks.length === 0) return { text, blocks }
+  pieces.push(text.slice(copied))
+  return { text: pieces.join(''), blocks }
+}
+
+function figureFromRecord(lines: string[], legendOrder: number, blocks: SmpBinaryBlock[], headerOrder: string[]): SmpFigureItem | null {
+  if (lines.length !== 3) return null
+  const fileName = lines[0].trim()
+  const size = lines[1].trim().split(/\s+/).map(Number)
+  const record = lines[2].trim().split(/\s+/)
+  if (!fileName || size.length !== 4 || size.some((v) => !Number.isFinite(v)) || record.length < 3) return null
+  const xMm = parseFloat(record[0])
+  const yMm = parseFloat(record[1])
+  if (!Number.isFinite(xMm) || !Number.isFinite(yMm)) return null
+  const named = blocks.filter((b) => b.name === fileName)
+  const block = named.find((b) => !b.used) ?? named[named.length - 1]
+  if (!block) return null
+  block.used = true
+  const occurrence = named.indexOf(block)
+  const order = dataTableOrder(headerOrder, occurrence > 0 ? `${fileName}#${occurrence}` : fileName)
+  const bytes = binaryTextToBytes(block.binary)
+  const [pxW, pxH, wHund, hHund] = size
+  return {
+    fileName,
+    dataUrl: bytesToDataUrl(bytes),
+    xMm,
+    yMm,
+    widthMm: wHund / 100,
+    heightMm: hHund / 100,
+    absolutePos: record[record.length - 1] === '1',
+    aspectRatio: pxW > 0 && pxH > 0 ? pxW / pxH : undefined,
+    smpBinary: block.binary,
+    smpPixelWidth: pxW,
+    smpPixelHeight: pxH,
+    smpSizeLine: lines[1],
+    smpRecordLine: lines[2],
+    smpDataHeaderRest: block.headerRest,
+    smpDataOrder: order >= 0 ? order : undefined,
+    legendOrder,
+  }
+}
+
+export function parseSmpContent(sourceText: string, defaultFileName: string): ParseSmpResult {
+  const { text, blocks: binaryBlocks } = extractBinaryDataBlocks(sourceText)
   const lines = text.split(/\r?\n/)
   const fileHeaderVersion = parseSmpHeaderVersion(lines)
   const globalFileDatasetsMap = parseDataBlockLines(lines)
@@ -714,6 +805,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
     const legendItems: SmpLegendItem[] = []
     const annotationLines: SmpLineAnnotation[] = []
     const legendRawObjects: SmpLegendRawObject[] = []
+    const figures: SmpFigureItem[] = []
     let legendCounter = 0
     let masksLines: string[] | undefined
     let othersZerosLine = ''
@@ -928,7 +1020,8 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
         let userFunctionExpr: string | undefined
         let userFunctionDerivs: string[] | undefined
         let userFunctionPadBlanks: number | undefined
-        if (zerosLine.trim().split(/\s+/)[2] === '6') {
+        const parsedCountKind = parseInt(countLine.trim().split(/\s+/)[0] || '0', 10)
+        if (parsedCountKind === 7 || zerosLine.trim().split(/\s+/)[2] === '6') {
           if (i < docLines.length && !docLines[i].trim().startsWith('[') && docLines[i].trim() !== '') {
             userFunctionFlags = docLines[i].trim()
             i++
@@ -939,10 +1032,10 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
               userFunctionExpr = exprLine
               i++
               const derivs: string[] = []
-              for (let k = 0; k < 8 && i < docLines.length; k++) {
+              for (let k = 0; k < 9 && i < docLines.length; k++) {
                 const dl = docLines[i].trim()
                 if (dl === '' || dl.startsWith('[')) break
-                if (/^[a-z]/i.test(dl) || dl.includes('*') || dl.includes('(') || dl.includes('x')) {
+                if (/^[01]\|/.test(dl) || /^[a-z]/i.test(dl) || dl.includes('*') || dl.includes('(') || dl.includes('x')) {
                   derivs.push(dl)
                   i++
                 } else {
@@ -1078,8 +1171,17 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
             if (!isNaN(sr)) axisSpec.shiftRight = sr / 100
             if (!isNaN(sd)) axisSpec.shiftDown = sd / 100
           }
+          if (parts2.length >= 9) {
+            const labelColInt = parseInt(parts2[8], 10)
+            if (Number.isFinite(labelColInt) && labelColInt >= 0) {
+              axisSpec.labelColor = bgrToHex(labelColInt)
+            }
+          }
           if (parts2.length >= 10) {
             axisSpec.labelColorCode = parts2[9]
+          }
+          if (parts2.length >= 12 && parts2[11] === '1') {
+            axisSpec.hasLabelFormula = true
           }
           axisSpec.rawLine2Tail = parts2.length >= 11 ? parts2.slice(10).join(' ') : '100 0'
           i++
@@ -1156,6 +1258,11 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
           i++
         }
 
+        if (axisSpec.hasLabelFormula && i < docLines.length && !docLines[i].trim().startsWith('[')) {
+          axisSpec.labelFormula = docLines[i].trim()
+          i++
+        }
+
         if (axisIdx === 0) axisX = axisSpec
         else if (axisIdx === 1) axisY = axisSpec
         else if (axisIdx === 2) axisTop = axisSpec
@@ -1183,10 +1290,13 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
           i++
           if (i < docLines.length) {
             const posParts = docLines[i].trim().split(/\s+/)
-            const xNorm = Math.round((parseFloat(posParts[0]) / docWidth) * 10000)
-            const yNorm = Math.round((parseFloat(posParts[1]) / docHeight) * 10000)
+            const xNorm = (parseFloat(posParts[0]) / docWidth) * 10000
+            const yNorm = (parseFloat(posParts[1]) / docHeight) * 10000
             const posTail = posParts.slice(2).join(' ')
+            const textColorCode = posParts.length >= 3 ? parseInt(posParts[2], 10) : NaN
+            const textColor = Number.isFinite(textColorCode) && textColorCode >= 0 ? bgrToHex(textColorCode) : undefined
             const showBg = showBgFromPositionParts(posParts)
+            const align = alignFromPositionParts(posParts)
             i++
             if (i < docLines.length) {
               const rawTxt = docLines[i]
@@ -1274,6 +1384,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
                 yNorm,
                 posTail,
                 showBg,
+                align,
                 rotation,
                 fontFamily,
                 fontFamilyRaw,
@@ -1289,6 +1400,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
                 fontSize,
                 fontWeight,
                 fontStyle,
+                color: textColor,
                 font2Size: font2Size || undefined,
                 font2Weight: font2Weight || undefined,
                 font2Style: font2Style || undefined,
@@ -1401,7 +1513,8 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
             if (i < docLines.length && !docLines[i].trim()) i++
           }
           continue
-        } else if (line === '9') {
+        } else if (/^\d+$/.test(line)) {
+          const rawLegendType = parseInt(line, 10)
           i++
           const objectLines: string[] = []
           while (i < docLines.length && !isSectionHeaderLine(docLines[i])) {
@@ -1413,7 +1526,9 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
               break
             }
           }
-          legendRawObjects.push({ legendType: 9, lines: objectLines, legendOrder })
+          const figure = rawLegendType === 10 ? figureFromRecord(objectLines, legendOrder, binaryBlocks, dataHeaderOrder) : null
+          if (figure) figures.push(figure)
+          else legendRawObjects.push({ legendType: rawLegendType, lines: objectLines, legendOrder })
           continue
         }
         legendCounter--
@@ -1478,8 +1593,27 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
       let seriesRawText: string[] | undefined = data.rawText ? [...data.rawText] : undefined
       let funcKind: string | undefined
       const countSpec = parseSeriesCountLine(spec.countLine)
-      if (countSpec && (countSpec.columnX !== 0 || countSpec.columnY !== 1)) {
-        const picked = readDataColumns(seriesRawLines, countSpec.columnX, countSpec.columnY)
+      const styleSpec = parseSeriesStyleLine(spec.styleLine)
+      const fillSpec = parseSeriesFillLine(spec.fillLine)
+      const needsCustomRead =
+        (countSpec && (countSpec.columnX !== 0 || countSpec.columnY !== 1 || countSpec.startRow > 0 || countSpec.endRow >= 0)) ||
+        (styleSpec && (styleSpec.tabAsSpace || styleSpec.absoluteLineNum || styleSpec.ignoreComments)) ||
+        (fillSpec && fillSpec.rowStep > 1)
+      if (needsCustomRead) {
+        const picked = readDataColumns(
+          seriesRawLines,
+          countSpec ? countSpec.columnX : 0,
+          countSpec ? countSpec.columnY : 1,
+          {
+            startRow: countSpec?.startRow,
+            endRow: countSpec?.endRow,
+            rowStep: fillSpec?.rowStep,
+            absoluteLineNum: styleSpec?.absoluteLineNum,
+            ignoreComments: styleSpec?.ignoreComments,
+            tabAsSpace: styleSpec?.tabAsSpace,
+            rawText: seriesRawText,
+          }
+        )
         seriesX = picked.x
         seriesY = picked.y
       }
@@ -1509,6 +1643,8 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
       }
 
       const exprFlags = parseExprTransformFlags(spec.exprFlag)
+      const zTokens = (spec.zerosLine || '').trim().split(/\s+/)
+      const parsedBarOrigin = zTokens.length >= 9 ? parseFloat(zTokens[8]) : NaN
       const ds: Dataset = {
         name: spec.cleanName,
         color: spec.color,
@@ -1548,7 +1684,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
             }
           : undefined,
         options: {
-          show: true,
+          show: parseSeriesShowFlag(spec.fixed5),
           lineColor: spec.color,
           width: spec.width ?? ((spec.stylePrefix || 60) / 100),
           lineStyle: 'solid',
@@ -1556,13 +1692,22 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
           lineType: spec.lineType || 'solid',
           dotColor: spec.dotColor || spec.color,
           paintColor: spec.fillColor || '#ffffff',
+          brush: brushFromFillSpec(fillSpec),
           size: spec.markerSize || 3,
           xTransCheck: exprFlags ? exprFlags[0] : spec.xExpr !== 'x',
           xExpr: spec.xExpr,
           yTransCheck: exprFlags ? exprFlags[1] : spec.yExpr !== 'y',
           yExpr: spec.yExpr,
+          ...(fillSpec?.useUAxis ? { axisX: 'u' as const } : {}),
+          ...(fillSpec?.useRAxis ? { axisY: 'r' as const } : {}),
+          ...(countSpec && countSpec.errorBarX > 0 ? { errorBarX: countSpec.errorBarX } : {}),
+          ...(countSpec && countSpec.errorBarY > 0 ? { errorBarY: countSpec.errorBarY } : {}),
+          ...(Number.isFinite(parsedBarOrigin) ? { barOrigin: parsedBarOrigin } : {}),
           ...(countSpec && funcKind !== 'function'
-            ? { xColumn: countSpec.columnX + 1, yColumn: countSpec.columnY + 1 }
+            ? {
+                xColumn: countSpec.columnX < 0 ? 0 : countSpec.columnX + 1,
+                yColumn: countSpec.columnY < 0 ? 0 : countSpec.columnY + 1,
+              }
             : {}),
         },
       }
@@ -1571,12 +1716,16 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
     })
 
     const isUSynced = !axisTop || (
+      axisX.linkedAxis !== false &&
+      axisTop.linkedAxis !== false &&
       axisTop.min === axisX.min &&
       axisTop.max === axisX.max &&
       axisTop.step === axisX.step &&
       axisTop.showLabels === false
     )
     const isRSynced = !axisRight || (
+      axisY.linkedAxis !== false &&
+      axisRight.linkedAxis !== false &&
       axisRight.min === axisY.min &&
       axisRight.max === axisY.max &&
       axisRight.step === axisY.step &&
@@ -1599,6 +1748,16 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
 
     const cleanLegendItems = legendItems.filter((it) => !(it.legendType === 3 && it.type === 'text'))
 
+    const parsedConstants = othersZerosLine
+      ? (() => {
+          const vals = othersZerosLine.trim().split(/\s+/).map((v) => parseFloat(v))
+          if (vals.length === 0 || !vals.every((v) => Number.isFinite(v))) return undefined
+          const out = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+          for (let ci = 0; ci < Math.min(9, vals.length); ci++) out[ci] = vals[ci]
+          return out
+        })()
+      : undefined
+
     docs.push({
       name: docBlock.name,
       sourceVersion,
@@ -1608,6 +1767,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
       rawMarker: docBlock.marker,
       masksLines,
       legendRawObjects: legendRawObjects.length > 0 ? legendRawObjects : undefined,
+      figures: figures.length > 0 ? figures : undefined,
       left: docLeft,
       top: docTop,
       width: docWidth,
@@ -1620,6 +1780,7 @@ export function parseSmpContent(text: string, defaultFileName: string): ParseSmp
       graphFixed2,
       mergeZeroLabels,
       datasets: docDatasets,
+      analyzeConstants: parsedConstants,
       axisX,
       axisY,
       axisTop,

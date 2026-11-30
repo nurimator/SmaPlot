@@ -78,6 +78,30 @@ export function isInsidePlotArea(svg: SVGSVGElement, clientX: number, clientY: n
   return gx >= margin.l && gx <= margin.l + plotW && gy >= margin.t && gy <= margin.t + plotH
 }
 
+export function hitTestAxisTitleMargin(svg: SVGSVGElement, clientX: number, clientY: number): 'x' | 'y' | null {
+  if (svg.style.display === 'none') return null
+  const rect = svg.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  const w = svg.clientWidth || parseFloat(svg.style.width) || rect.width || 400
+  const h = svg.clientHeight || parseFloat(svg.style.height) || rect.height || 300
+  const margin = PLOT_MARGIN
+  const plotW = Math.max(10, w - margin.l - margin.r)
+  const plotH = Math.max(10, h - margin.t - margin.b)
+
+  const zoom = getCanvasZoom()
+  const gx = (clientX - rect.left) / zoom
+  const gy = (clientY - rect.top) / zoom
+
+  const frameL = margin.l
+  const frameR = margin.l + plotW
+  const frameT = margin.t
+  const frameB = margin.t + plotH
+
+  if (gy > frameB + margin.b && gy <= frameB + margin.b + 38 && gx >= frameL && gx <= frameR) return 'x'
+  if (gx >= frameL - margin.l - 38 && gx < frameL - margin.l && gy >= frameT && gy <= frameB) return 'y'
+  return null
+}
+
 export function hitTestAxisArea(svg: SVGSVGElement, clientX: number, clientY: number): 'x' | 'y' | 'u' | 'r' | null {
   const w = svg.clientWidth || parseFloat(svg.style.width) || svg.getBoundingClientRect().width || 400
   const h = svg.clientHeight || parseFloat(svg.style.height) || svg.getBoundingClientRect().height || 300
@@ -138,6 +162,7 @@ export function hitTestAxisArea(svg: SVGSVGElement, clientX: number, clientY: nu
 export function getSelectableObjects(): { obj: SelectableObject; l: number; t: number; w: number; h: number }[] {
   const result: { obj: SelectableObject; l: number; t: number; w: number; h: number }[] = []
   for (const svg of activeSvgs) {
+    if (svg.style.display === 'none') continue
     const left = parseFloat(svg.style.left) || 0
     const top = parseFloat(svg.style.top) || 0
     const width = parseFloat(svg.style.width) || 400
@@ -210,24 +235,24 @@ export function getSelectableObjects(): { obj: SelectableObject; l: number; t: n
       const scaleY = plotH / (docHeightMm || 100)
 
       const x1 = aLine.unitX === 'xa'
-        ? valueScales.x.valueToPixel(aLine.x1Norm)
+        ? left + valueScales.x.valueToPixel(aLine.x1Norm)
         : aLine.unitX === 'ua'
-          ? valueScales.u.valueToPixel(aLine.x1Norm)
+          ? left + valueScales.u.valueToPixel(aLine.x1Norm)
           : left + PLOT_MARGIN.l + aLine.x1Norm * scaleX
       const x2 = aLine.unitX === 'xa'
-        ? valueScales.x.valueToPixel(aLine.x2Norm)
+        ? left + valueScales.x.valueToPixel(aLine.x2Norm)
         : aLine.unitX === 'ua'
-          ? valueScales.u.valueToPixel(aLine.x2Norm)
+          ? left + valueScales.u.valueToPixel(aLine.x2Norm)
           : left + PLOT_MARGIN.l + aLine.x2Norm * scaleX
       const y1 = aLine.unitY === 'ya'
-        ? valueScales.y.valueToPixel(aLine.y1Norm)
+        ? top + valueScales.y.valueToPixel(aLine.y1Norm)
         : aLine.unitY === 'ra'
-          ? valueScales.r.valueToPixel(aLine.y1Norm)
+          ? top + valueScales.r.valueToPixel(aLine.y1Norm)
           : top + PLOT_MARGIN.t + aLine.y1Norm * scaleY
       const y2 = aLine.unitY === 'ya'
-        ? valueScales.y.valueToPixel(aLine.y2Norm)
+        ? top + valueScales.y.valueToPixel(aLine.y2Norm)
         : aLine.unitY === 'ra'
-          ? valueScales.r.valueToPixel(aLine.y2Norm)
+          ? top + valueScales.r.valueToPixel(aLine.y2Norm)
           : top + PLOT_MARGIN.t + aLine.y2Norm * scaleY
       const minX = Math.min(x1, x2) - 4
       const minY = Math.min(y1, y2) - 4
@@ -237,6 +262,46 @@ export function getSelectableObjects(): { obj: SelectableObject; l: number; t: n
         t: minY,
         w: Math.abs(x2 - x1) + 8,
         h: Math.abs(y2 - y1) + 8,
+      })
+    })
+
+    const docWidthMm = (smpDoc?.width || 10000) / 100
+    const docHeightMm = (smpDoc?.height || 10000) / 100
+    const scaleX = plotW / (docWidthMm || 100)
+    const scaleY = plotH / (docHeightMm || 100)
+
+    smpDoc.legendRawObjects?.forEach((rawObj, dotIdx) => {
+      if (rawObj.legendType !== 9 || rawObj.lines.length === 0) return
+      const t = rawObj.lines[0].trim().split(/\s+/).map((v) => parseFloat(v))
+      if (t.length < 9 || !Number.isFinite(t[0]) || !Number.isFinite(t[1])) return
+      const cx = left + PLOT_MARGIN.l + (t[0] / 100) * scaleX
+      const cy = top + PLOT_MARGIN.t + (t[1] / 100) * scaleY
+      const radius = ((t[6] || 300) / 100) * (scaleX / 2)
+      const lineCode = Math.round(t[5] || 0)
+      const lengthPx = lineCode > 0 ? Math.max(0, (t[4] || 0) / 100) * scaleX : 0
+      const bw = Math.max(radius * 2 + 6, lengthPx + 6, 14)
+      const bh = Math.max(radius * 2 + 6, 14)
+      result.push({
+        obj: { kind: 'dot', svg, dotIdx },
+        l: cx - bw / 2,
+        t: cy - bh / 2,
+        w: bw,
+        h: bh,
+      })
+    })
+
+    smpDoc.figures?.forEach((fig, figureIdx) => {
+      if (!fig.dataUrl) return
+      const x = fig.absolutePos ? fig.xMm * scaleX : left + PLOT_MARGIN.l + fig.xMm * scaleX
+      const y = fig.absolutePos ? fig.yMm * scaleY : top + PLOT_MARGIN.t + fig.yMm * scaleY
+      const w = Math.max(4, fig.widthMm * scaleX)
+      const h = Math.max(4, fig.heightMm * scaleY)
+      result.push({
+        obj: { kind: 'figure', svg, figureIdx },
+        l: x,
+        t: y,
+        w,
+        h,
       })
     })
   }

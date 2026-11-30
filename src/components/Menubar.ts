@@ -63,7 +63,7 @@ export function initMenubar(
             dropdownItem.closest('.dropdown-item.has-submenu')?.classList.remove('open')
             onMenuClick(action)
           } else if (action !== 'clear_scale') {
-            if (!dropdownItem.hasAttribute('data-keep-open')) closeAllDropdowns()
+            closeAllDropdowns()
             onMenuClick(action)
           }
         }

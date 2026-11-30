@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, flashButtonFeedback, makeDraggable } from '../utils/draggable.ts'
 import { getDocConstants, resolveAnalyzeSvg, setDocConstants } from './AnalyzeOps.ts'
 import { updatePlotVisual } from './plot/index.ts'
 
@@ -75,6 +75,7 @@ export function initConstantDialog(overlayEl: HTMLElement): void {
   const dialogEl = overlayEl.querySelector<HTMLElement>('#constantDialog')
   const headerEl = overlayEl.querySelector<HTMLElement>('.dialog-header')
   if (dialogEl && headerEl) makeDraggable(dialogEl, headerEl)
+  bindDialogEnterSubmit(overlayEl, '#constantOkBtn')
 
   buildInputs(overlayEl)
 
@@ -87,10 +88,11 @@ export function initConstantDialog(overlayEl: HTMLElement): void {
   })
   q<HTMLButtonElement>(overlayEl, '#constantCancelBtn')?.addEventListener('click', () => hideConstantDialog(overlayEl))
   q<HTMLButtonElement>(overlayEl, '#closeConstantDialogBtn')?.addEventListener('click', () => hideConstantDialog(overlayEl))
-  q<HTMLButtonElement>(overlayEl, '#constantCopyBtn')?.addEventListener('click', () => {
+  const copyBtn = q<HTMLButtonElement>(overlayEl, '#constantCopyBtn')
+  copyBtn?.addEventListener('click', () => {
     const text = formatConstants(readInputs(overlayEl))
     if (navigator.clipboard) {
-      void navigator.clipboard.writeText(text).catch(() => {})
+      void navigator.clipboard.writeText(text).then(() => flashButtonFeedback(copyBtn)).catch(() => {})
     }
   })
   q<HTMLButtonElement>(overlayEl, '#constantPasteBtn')?.addEventListener('click', () => {
@@ -111,6 +113,13 @@ export function showConstantDialog(overlayEl: HTMLElement, svg?: SVGSVGElement |
   buildInputs(overlayEl)
   writeInputs(overlayEl, getDocConstants(currentSvg))
   overlayEl.style.display = ''
+  const dialogEl = overlayEl.querySelector<HTMLElement>('#constantDialog')
+  if (dialogEl) bringDialogToFront(dialogEl)
+  const firstInput = q<HTMLInputElement>(overlayEl, '#constantInput0')
+  if (firstInput) {
+    firstInput.focus()
+    firstInput.select()
+  }
 }
 
 export function hideConstantDialog(overlayEl: HTMLElement): void {

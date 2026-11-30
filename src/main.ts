@@ -4,34 +4,52 @@ import { initMenubar, closeAllMenuDropdowns } from './components/Menubar.ts'
 import { initAppShortcuts, registerShortcut } from './components/shortcut.ts'
 import { bindActionButtons, initToolbar } from './components/Toolbar.ts'
 import { initContextMenu, hideContextMenu, showContextMenu } from './components/ContextMenu.ts'
-import { initMarqueeExport } from './components/MarqueeExport.ts'
-import { initMarqueeSelect } from './components/MarqueeSelect.ts'
+import { exportPlotRegion, getPlotExportBounds, initMarqueeExport } from './components/MarqueeExport.ts'
+import { findSelectableHitAt, initMarqueeSelect } from './components/MarqueeSelect.ts'
 import { initTrimMode } from './components/TrimMode.ts'
+import { isShapeDrawing } from './components/ShapeDraw.ts'
 import {
   addDatasetToPlot,
+  alignSelectedObjects,
   clearAllPlots,
   clearPlotScale,
+  copySelectedObjects,
   createDefaultPlot,
+  cutSelectedObjects,
   deleteSelectedObjects,
+  duplicateSelectedObjects,
   exportPlotToSmpDoc,
   getActiveDrag,
   getAllPlotSvgs,
   getPlotDatasets,
   getPlotSvgFromElement,
+  getProcessedDataset,
   datasetIdentifier,
   datasetMatchesIdentifier,
+  getSelectedObjects,
   getSelectedPlotSvg,
+  getSelectableObjects,
+  hasObjectClipboard,
   hitTestGraph,
   hitTestAxisArea,
+  hitTestAxisTitleMargin,
   isInsidePlotArea,
   initPlotDragListeners,
   initSelectionLayer,
+  isMaskingMode,
+  isTrimmingMode,
+  isObjectSelected,
   isPropertyTabMode,
   isReadValueMode,
   loadSmpProject,
+  nudgeSelectedObjects,
+  pasteClipboardObjects,
   removeDatasetFromPlot,
+  reorderSelectedObjects,
   setObjectSelection,
+  setPlotDisplayMode,
   setSelectedPlotSvg,
+  subscribeSelectionState,
   setSelectedLegendIndex,
   setSelectedAnnotationIndex,
   getPlotSmpDoc,
@@ -41,16 +59,19 @@ import {
   setPlotFileDropHandler,
 } from './components/plot/index.ts'
 import { canRedo, canUndo, pushUndoState, redo, subscribeUndoState, undo } from './utils/undoManager.ts'
-import { initPropertyDialog, hidePropertyDialog, showPropertyDialog } from './components/PropertyDialog.ts'
+import { initPropertyDialog, hidePropertyDialog, showPropertyDialog, showPropertyDialogForNewData } from './components/PropertyDialog.ts'
 import { initConfirmDialog, hideConfirmDialog, showConfirmDialog } from './components/ConfirmDialog.ts'
-import { initSaveAsDialog, hideSaveAsDialog, showSaveAsDialog } from './components/SaveAsDialog.ts'
+import { initSaveAsDialog, hideSaveAsDialog, showSaveAsDialog, initSaveDataDialog, showSaveDataDialog } from './components/SaveAsDialog.ts'
 import {
   globalDataManager,
   hideDataManagerDialog,
   initDataManagerDialog,
   showDataManagerDialog,
   showDataManagerForLegend,
+  showDataManagerForViewSwitch,
 } from './components/DataManager.ts'
+import { exitMaskDragMode, initMaskDialog, showMaskDialog } from './components/MaskDialog.ts'
+import { parseSmpMasks } from './utils/smpSeriesSpec.ts'
 import { initAxisDialog, hideAxisDialog, showAxisDialog } from './components/AxisDialog.ts'
 import { initTitleDialog, hideTitleDialog, showTitleDialog } from './components/TitleDialog.ts'
 import type { TitlePreset } from './components/TitleDialog.ts'
@@ -66,6 +87,18 @@ import {
   runAnalyzeRepeat,
 } from './components/AnalyzeOps.ts'
 import { initRectangleDialog, hideRectangleDialog, showRectangleDialog } from './components/RectangleDialog.ts'
+import { initDotDialog, showDotDialog } from './components/DotDialog.ts'
+import { initFigureDialog, showFigureDialog } from './components/FigureDialog.ts'
+import {
+  initExportDialog,
+  initHelpDialog,
+  initSetupDialog,
+  showExportDialog,
+  showHelpDialog,
+  showSetupDialog,
+} from './components/ExtraDialogs.ts'
+import { applyAppSettings, getAppSettings, subscribeAppSettings } from './utils/appSettings.ts'
+import { initCalculatorDialog, showCalculatorDialog } from './components/ScientificCalculator.ts'
 import { initCustomSelects } from './components/CustomSelect.ts'
 import { initFrameDialog, showFrameDialog } from './components/FrameDialog.ts'
 import { hideAboutDialog, initAboutDialog, showAboutDialog } from './components/AboutDialog.ts'
@@ -73,6 +106,7 @@ import { initColorPickerDialog, hideColorPickerDialog } from './components/Color
 import { hideReadValueDialog, initReadValueDialog, isReadValueOpen, showReadValueDialog } from './components/ReadValueDialog.ts'
 import { parseDatasetContent } from './utils/dataset.ts'
 import { downloadFile, encodeWindows1252, serializeSmpProject } from './utils/smpExporter.ts'
+import { countUnsavedFigures, prepareFiguresForSave } from './utils/smpFigure.ts'
 import {
   getCurrentProjectFileName,
   isProjectDirty,
@@ -96,7 +130,7 @@ import {
 import type { IncomingFile } from './utils/fileAccess.ts'
 import { describeSmpFeatures } from './utils/smpFeatures.ts'
 import { hideNotice, initNotice, showNotice } from './components/Notice.ts'
-import { ZOOM_BASE, initCanvasZoom, resetCanvasZoom, setCanvasZoom, subscribeZoom } from './utils/canvasZoom.ts'
+import { ZOOM_BASE, getCanvasZoom, initCanvasZoom, resetCanvasZoom, setCanvasZoom, subscribeZoom } from './utils/canvasZoom.ts'
 import { addRecentFile, getRecentFiles } from './utils/recentFiles.ts'
 import { initTouchGestures, wasTouchInteractionRecent } from './utils/touchGestures.ts'
 import { initSheetSwipe } from './utils/sheetSwipe.ts'
@@ -120,11 +154,19 @@ const arrowOverlayEl = document.querySelector<HTMLElement>('#arrowOverlay')!
 const constantOverlayEl = document.querySelector<HTMLElement>('#constantOverlay')!
 const analyzeOverlayEl = document.querySelector<HTMLElement>('#analyzeOverlay')!
 const rectOverlayEl = document.querySelector<HTMLElement>('#rectangleOverlay')!
+const dotOverlayEl = document.querySelector<HTMLElement>('#dotOverlay')
+const figureOverlayEl = document.querySelector<HTMLElement>('#figureOverlay')
 const readValueOverlayEl = document.querySelector<HTMLElement>('#readValueOverlay')!
 const colorPickerOverlayEl = document.querySelector<HTMLElement>('#colorPickerOverlay')!
 const frameOverlayEl = document.querySelector<HTMLElement>('#frameOverlay')
 const globalFileInput = document.querySelector<HTMLInputElement>('#globalFileInput')!
 const saveAsOverlayEl = document.querySelector<HTMLElement>('#saveAsOverlay')
+const saveDataOverlayEl = document.querySelector<HTMLElement>('#saveDataOverlay')
+const maskOverlayEl = document.querySelector<HTMLElement>('#maskOverlay')
+const exportOverlayEl = document.querySelector<HTMLElement>('#exportOverlay')
+const setupOverlayEl = document.querySelector<HTMLElement>('#setupOverlay')
+const calculatorOverlayEl = document.querySelector<HTMLElement>('#calculatorOverlay')
+const helpOverlayEl = document.querySelector<HTMLElement>('#helpOverlay')
 const aboutOverlayEl = document.querySelector<HTMLElement>('#aboutOverlay')
 
 if (workspaceEl && graphAreaEl) {
@@ -171,11 +213,20 @@ if (arrowOverlayEl) initArrowDialog(arrowOverlayEl)
 if (constantOverlayEl) initConstantDialog(constantOverlayEl)
 if (analyzeOverlayEl) initAnalyzeDialog(analyzeOverlayEl)
 if (rectOverlayEl) initRectangleDialog(rectOverlayEl)
+if (dotOverlayEl) initDotDialog(dotOverlayEl)
+if (figureOverlayEl) initFigureDialog(figureOverlayEl)
 if (readValueOverlayEl) initReadValueDialog(readValueOverlayEl)
 if (colorPickerOverlayEl) initColorPickerDialog(colorPickerOverlayEl)
 if (frameOverlayEl) initFrameDialog(frameOverlayEl)
 if (saveAsOverlayEl) initSaveAsDialog(saveAsOverlayEl)
+if (saveDataOverlayEl) initSaveDataDialog(saveDataOverlayEl)
+if (maskOverlayEl) initMaskDialog(maskOverlayEl, graphAreaEl, dmOverlayEl, () => pushUndoState())
+if (exportOverlayEl) initExportDialog(exportOverlayEl, graphAreaEl)
+if (setupOverlayEl) initSetupDialog(setupOverlayEl)
+if (calculatorOverlayEl) initCalculatorDialog(calculatorOverlayEl)
+if (helpOverlayEl) initHelpDialog(helpOverlayEl)
 if (aboutOverlayEl) initAboutDialog(aboutOverlayEl)
+applyAppSettings()
 
 // project state
 function projectIsDirty(): boolean {
@@ -205,44 +256,60 @@ async function confirmDiscardChanges(message: string): Promise<boolean> {
 }
 
 // save
-function buildProjectContent(): string | null {
-  const svgs = getAllPlotSvgs(graphAreaEl)
-  if (svgs.length === 0) {
-    alert('No plots available in workspace to export.')
-    return null
-  }
-  const docs = svgs.map((svg, idx) => exportPlotToSmpDoc(svg, `PLOT${idx + 1}.SMP`))
-  return serializeSmpProject(docs)
+function hasPlotsToSave(): boolean {
+  if (getAllPlotSvgs(graphAreaEl).length > 0) return true
+  alert('No plots available in workspace to export.')
+  return false
 }
 
-function finishSave(fileName: string, content: string): void {
+interface ProjectContent {
+  content: string
+  unsavedFigures: number
+}
+
+async function buildProjectContent(): Promise<ProjectContent> {
+  const docs = getAllPlotSvgs(graphAreaEl).map((svg, idx) => exportPlotToSmpDoc(svg, `PLOT${idx + 1}.SMP`))
+  await prepareFiguresForSave(docs, getAppSettings().figureSaveFormat === 'bmp')
+  return { content: serializeSmpProject(docs), unsavedFigures: countUnsavedFigures(docs) }
+}
+
+function finishSave(fileName: string, { content, unsavedFigures }: ProjectContent): void {
   setCurrentProjectFileName(fileName)
   addRecentFile(fileName, content)
   updateRecentFilesMenu()
   markProjectClean()
+  if (unsavedFigures > 0) {
+    showNotice(
+      `Saved without ${unsavedFigures === 1 ? '1 figure' : `${unsavedFigures} figures`}`,
+      `${fileName}: figures cannot be stored in the Sma4Win 1.3/1.4 layout, or their image could not be read.`,
+      8000
+    )
+  } else {
+    showNotice('Saved', fileName, 2500)
+  }
 }
 
 async function handleSaveProject(customFileName?: string): Promise<boolean> {
   if (!customFileName && isProjectUntitled()) return handleSaveAsProject()
-  const content = buildProjectContent()
-  if (content === null) return false
+  if (!hasPlotsToSave()) return false
+  const project = await buildProjectContent()
 
   const fileName = customFileName || getCurrentProjectFileName()
-  downloadFile(content, fileName)
-  finishSave(fileName, content)
+  downloadFile(project.content, fileName)
+  finishSave(fileName, project)
   return true
 }
 
 async function handleSaveAsProject(): Promise<boolean> {
-  const content = buildProjectContent()
-  if (content === null) return false
+  if (!hasPlotsToSave()) return false
   const suggestedName = getCurrentProjectFileName()
 
   const handle = await pickSaveHandle(suggestedName)
   if (handle === null) return false
   if (handle) {
-    if (await writeToHandle(handle, encodeWindows1252(content))) {
-      finishSave(handle.name, content)
+    const project = await buildProjectContent()
+    if (await writeToHandle(handle, encodeWindows1252(project.content))) {
+      finishSave(handle.name, project)
       return true
     }
     showNotice(`Could not write to ${handle.name}`, 'Enter a file name to download a copy instead.')
@@ -381,32 +448,6 @@ function openAxisTitleDialog(axis: 'x' | 'y' | 'u' | 'r'): void {
 
 let trimmingActive = false
 
-const AUTO_UPDATE_KEY = 'smaplot:auto-update'
-
-const loadAutoUpdatePref = (): boolean => {
-  try {
-    return localStorage.getItem(AUTO_UPDATE_KEY) !== 'false'
-  } catch {
-    return true
-  }
-}
-
-let autoUpdateEnabled = loadAutoUpdatePref()
-
-const saveAutoUpdatePref = (on: boolean): void => {
-  try {
-    localStorage.setItem(AUTO_UPDATE_KEY, on ? 'true' : 'false')
-  } catch {}
-}
-
-const updateAutoUpdateUI = (): void => {
-  document.querySelectorAll<HTMLElement>('[data-action="auto_update"]').forEach((el) => {
-    el.textContent = `Auto Update: ${autoUpdateEnabled ? 'ON' : 'OFF'}`
-  })
-}
-
-updateAutoUpdateUI()
-
 const updateTrimUI = (active: boolean) => {
   document.querySelectorAll<HTMLElement>('[data-action="trimming"]').forEach((el) => {
     el.classList.toggle('active', active)
@@ -438,7 +479,7 @@ function updateRecentFilesMenu(): void {
     return
   }
   section.style.display = ''
-  recents.slice(0, 5).forEach((recent, i) => {
+  recents.forEach((recent, i) => {
     const item = document.createElement('div')
     item.className = 'dropdown-item'
     item.dataset.action = `recent_${i}`
@@ -468,8 +509,8 @@ function handleReadValue(): void {
           .getDatasets()
           .find((d) => datasetMatchesIdentifier(d, fileName))
         if (globalDs) {
-          addDatasetToPlot(svg, globalDs)
-          showReadValueDialog(readValueOverlayEl, svg, globalDs)
+          const added = addDatasetToPlot(svg, globalDs)
+          showReadValueDialog(readValueOverlayEl, svg, added)
         }
       })
     } else {
@@ -478,11 +519,80 @@ function handleReadValue(): void {
   }
 }
 
+async function exportDatasetFile(svg: SVGSVGElement, ds: Dataset): Promise<void> {
+  const res = await showSaveDataDialog(ds.name || 'data')
+  if (!res) return
+  const doc = getPlotSmpDoc(svg)
+  const plotDatasets = getPlotDatasets(svg)
+  const seriesIndex = plotDatasets.indexOf(ds)
+  const processed = getProcessedDataset(ds, {
+    constants: doc?.analyzeConstants,
+    plotDatasets,
+    masks: parseSmpMasks(doc?.masksLines),
+    seriesIndex: seriesIndex >= 0 ? seriesIndex : ds.seriesIndex,
+  })
+  const sep = res.delimiter === 'comma' ? ',' : '\t'
+  const lines: string[] = []
+  const n = Math.min(processed.x.length, processed.y.length)
+  for (let i = 0; i < n; i++) {
+    const xv = processed.x[i]
+    const yv = processed.y[i]
+    if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue
+    lines.push(`${xv}${sep}${yv}`)
+  }
+  if (lines.length === 0) {
+    alert('No valid data points to save.')
+    return
+  }
+  downloadFile(lines.join('\r\n') + '\r\n', res.fileName)
+}
+
+async function handleSaveData(): Promise<void> {
+  const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+  if (!svg) {
+    alert('No plot available in workspace.')
+    return
+  }
+  const datasets = getPlotDatasets(svg)
+  if (datasets.length === 0) {
+    alert('No data loaded in selected plot.')
+  } else if (datasets.length === 1) {
+    await exportDatasetFile(svg, datasets[0])
+  } else {
+    showDataManagerDialog(dmOverlayEl, (id) => {
+      const chosen = datasets.find((d) => datasetMatchesIdentifier(d, id)) || datasets[0]
+      void exportDatasetFile(svg, chosen)
+    })
+  }
+}
+
+async function handlePasteData(): Promise<void> {
+  const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0] || (await createDefaultPlot(graphAreaEl))
+  let text = ''
+  if (navigator.clipboard) {
+    try {
+      text = await navigator.clipboard.readText()
+    } catch {}
+  }
+  showPropertyDialogForNewData(propOverlayEl, svg, text)
+}
+
+let nudgeUndoTimer: number | null = null
+const flushNudgeUndo = (): void => {
+  if (nudgeUndoTimer !== null) {
+    window.clearTimeout(nudgeUndoTimer)
+    nudgeUndoTimer = null
+    pushUndoState()
+  }
+}
+
 if (menubarEl) {
   initMenubar(menubarEl, async (action) => {
     if (action === 'undo') {
+      flushNudgeUndo()
       undo(graphAreaEl)
     } else if (action === 'redo') {
+      flushNudgeUndo()
       redo(graphAreaEl)
     } else if (action === 'delete') {
       if (deleteSelectedObjects()) pushUndoState()
@@ -491,6 +601,84 @@ if (menubarEl) {
       pushUndoState()
     } else if (action === 'data' || action === 'data_manager') {
       showDataManagerDialog(dmOverlayEl)
+    } else if (action === 'update') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+      if (!svg) {
+        alert('No plot available in workspace.')
+      } else {
+        const datasets = getPlotDatasets(svg)
+        if (datasets.length === 1) {
+          showPropertyDialog(propOverlayEl, datasets[0], svg)
+        } else {
+          showDataManagerDialog(dmOverlayEl)
+        }
+      }
+    } else if (action === 'close_data_file') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+      if (!svg) {
+        alert('No plot available in workspace.')
+      } else {
+        const datasets = getPlotDatasets(svg)
+        if (datasets.length === 0) {
+          alert('No data loaded in selected plot.')
+        } else if (datasets.length === 1) {
+          removeDatasetFromPlot(svg, datasetIdentifier(datasets[0]))
+          pushUndoState()
+        } else {
+          showDataManagerDialog(dmOverlayEl)
+        }
+      }
+    } else if (action === 'create_new_data') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0] || (await createDefaultPlot(graphAreaEl))
+      showPropertyDialogForNewData(propOverlayEl, svg)
+    } else if (action === 'edit_data_file') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+      if (!svg) {
+        alert('No plot available in workspace.')
+      } else {
+        const datasets = getPlotDatasets(svg)
+        if (datasets.length === 0) {
+          alert('No data loaded in selected plot.')
+        } else if (datasets.length === 1) {
+          showPropertyDialog(propOverlayEl, datasets[0], svg)
+        } else {
+          showDataManagerDialog(dmOverlayEl, (id) => {
+            const chosen = datasets.find((d) => datasetMatchesIdentifier(d, id)) || datasets[0]
+            showPropertyDialog(propOverlayEl, chosen, svg)
+          })
+        }
+      }
+    } else if (action === 'paste_data') {
+      await handlePasteData()
+    } else if (action === 'save_data') {
+      await handleSaveData()
+    } else if (action === 'view_switch') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+      if (!svg) {
+        alert('No plot available in workspace.')
+      } else {
+        const datasets = getPlotDatasets(svg)
+        if (datasets.length === 0) {
+          alert('No data loaded in selected plot.')
+        } else {
+          showDataManagerForViewSwitch(
+            dmOverlayEl,
+            datasets,
+            () => updatePlotVisual(svg),
+            () => pushUndoState()
+          )
+        }
+      }
+    } else if (action === 'data_mask') {
+      if (maskOverlayEl) {
+        const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+        if (!svg) {
+          alert('No plot available in workspace.')
+        } else {
+          exitTrimMode()
+          showMaskDialog(maskOverlayEl, svg)
+        }
+      }
     } else if (action === 'clear_all_scale' || action === 'clear_scale_all') {
       clearPlotScale('all')
       pushUndoState()
@@ -512,6 +700,27 @@ if (menubarEl) {
       await handleSaveProject()
     } else if (action === 'save_as' || action === 'export_smp') {
       await handleSaveAsProject()
+    } else if (action === 'export') {
+      if (exportOverlayEl) showExportDialog(exportOverlayEl)
+    } else if (action === 'copy_graph') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+      const bounds = getPlotExportBounds(graphAreaEl, svg, 12)
+      if (!bounds) {
+        alert('No plot available in workspace.')
+      } else {
+        const ok = await exportPlotRegion(graphAreaEl, bounds, 'clipboard', 4, undefined, svg)
+        if (ok) showNotice('Graph copied to clipboard', 'Paste into any document or image editor.', 3000)
+        else alert('Could not copy graph to clipboard.')
+      }
+    } else if (action === 'cut') {
+      if (cutSelectedObjects()) pushUndoState()
+    } else if (action === 'copy') {
+      copySelectedObjects()
+    } else if (action === 'paste') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0] || null
+      if (pasteClipboardObjects(svg)) pushUndoState()
+    } else if (action === 'duplicate') {
+      if (duplicateSelectedObjects()) pushUndoState()
     } else if (action === 'x_axis_title') {
       openAxisTitleDialog('x')
     } else if (action === 'y_axis_title') {
@@ -522,6 +731,23 @@ if (menubarEl) {
       openAxisTitleDialog('r')
     } else if (action === 'strings') {
       showTitleDialog(titleOverlayEl)
+    } else if (action === 'paste_clipboard') {
+      const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0]
+      if (!svg) {
+        alert('No plot available in workspace.')
+      } else {
+        let clipText = ''
+        if (navigator.clipboard) {
+          try {
+            clipText = await navigator.clipboard.readText()
+          } catch {}
+        }
+        showTitleDialog(titleOverlayEl, -1, svg, clipText)
+      }
+    } else if (action === 'order_up') {
+      if (reorderSelectedObjects('up')) pushUndoState()
+    } else if (action === 'order_down') {
+      if (reorderSelectedObjects('down')) pushUndoState()
     } else if (action === 'new') {
       await handleNewProject()
     } else if (action === 'new_plot') {
@@ -538,9 +764,16 @@ if (menubarEl) {
     } else if (action === 'r_axis') {
       showAxisDialog(axisOverlayEl, 'r')
     } else if (action === 'trimming') {
+      exitMaskDragMode()
       toggleTrimMode()
     } else if (action === 'frame') {
-      if (frameOverlayEl) showFrameDialog(frameOverlayEl)
+      if (frameOverlayEl) showFrameDialog(frameOverlayEl, null, 'frame-props')
+    } else if (action === 'zoom_rate') {
+      if (frameOverlayEl) showFrameDialog(frameOverlayEl, null, 'frame-title')
+    } else if (action === 'display_all') {
+      setPlotDisplayMode('all')
+    } else if (action === 'display_one') {
+      setPlotDisplayMode('one')
     } else if (action === 'arrow') {
       showArrowDialog(arrowOverlayEl)
     } else if (action === 'constant') {
@@ -583,16 +816,14 @@ if (menubarEl) {
       action === 'ext_gauss' || action === 'ext_lorentz' || action === 'ext_peak' ||
       action === 'ext_fft' || action === 'ext_ifft' || action === 'extension'
     ) {
-      if (action === 'ext_ifft') {
-        alert('IFFT reconstructs the signal from its spectrum; use FFT result with Copy, then Draw Function to re-import.')
-      }
       showAnalyzeDialog(analyzeOverlayEl, 'special')
       const kindSel = document.querySelector<HTMLSelectElement>('#analyzeSpecialKind')
       if (kindSel) {
         if (action === 'ext_gauss') kindSel.value = 'gauss'
         else if (action === 'ext_lorentz') kindSel.value = 'lorentz'
         else if (action === 'ext_peak') kindSel.value = 'peak'
-        else if (action === 'ext_fft' || action === 'ext_ifft') kindSel.value = 'fft'
+        else if (action === 'ext_fft') kindSel.value = 'fft'
+        else if (action === 'ext_ifft') kindSel.value = 'ifft'
       }
     } else if (action === 'analyze_repeat' || action === 'one_more') {
       const svg = resolveAnalyzeSvg()
@@ -627,6 +858,10 @@ if (menubarEl) {
       showAnalyzeDialog(analyzeOverlayEl, 'result')
     } else if (action === 'rectangle') {
       showRectangleDialog(rectOverlayEl)
+    } else if (action === 'dot') {
+      if (dotOverlayEl) showDotDialog(dotOverlayEl)
+    } else if (action === 'figure') {
+      if (figureOverlayEl) showFigureDialog(figureOverlayEl)
     } else if (action === 'read_value' || action === 'read-value') {
       if (isReadValueOpen() && readValueOverlayEl) {
         hideReadValueDialog(readValueOverlayEl)
@@ -644,25 +879,70 @@ if (menubarEl) {
       await openProjectContent(recent.content, recent.name)
     } else if (action === 'property') {
       showPropertyDialog(propOverlayEl)
+    } else if (action === 'setup') {
+      if (setupOverlayEl) showSetupDialog(setupOverlayEl)
+    } else if (action === 'calculator') {
+      if (calculatorOverlayEl) showCalculatorDialog(calculatorOverlayEl)
+    } else if (action === 'help') {
+      if (helpOverlayEl) showHelpDialog(helpOverlayEl)
     } else if (action === 'about') {
       showAboutDialog()
-    } else if (action === 'auto_update') {
-      autoUpdateEnabled = !autoUpdateEnabled
-      updateAutoUpdateUI()
-      saveAutoUpdatePref(autoUpdateEnabled)
-      if (autoUpdateEnabled) {
-        if (refreshPending) showPwaToast()
-        if (swRegistration) void swRegistration.update().catch(() => {})
-      } else {
-        hidePwaToast()
-      }
     } else if (action === 'install') {
       void triggerInstall()
     }
   })
 }
 
+const toolbarAlignWrapEl = document.querySelector<HTMLElement>('#toolbarAlignWrap')
+const toolbarAlignPopoverEl = document.querySelector<HTMLElement>('#toolbarAlignPopover')
+
+function closeAlignPopover(): void {
+  toolbarAlignPopoverEl?.classList.remove('open')
+}
+
+document.addEventListener('click', (e: MouseEvent) => {
+  const target = e.target as HTMLElement
+  if (toolbarAlignWrapEl && !toolbarAlignWrapEl.contains(target)) {
+    closeAlignPopover()
+  }
+})
+
+document.addEventListener('keydown', (e: KeyboardEvent) => {
+  if (e.key !== 'Escape') return
+  closeAlignPopover()
+  if (e.defaultPrevented) return
+  const overlays = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay')).filter(
+    (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
+  )
+  overlays.sort((a, b) => {
+    const za = parseInt(getComputedStyle(a).zIndex, 10) || 0
+    const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0
+    return za - zb
+  })
+  const topOverlay = overlays[overlays.length - 1]
+  if (!topOverlay) return
+  const symbolPanel = topOverlay.querySelector<HTMLElement>('#titleSymbolPanel')
+  if (symbolPanel && symbolPanel.style.display !== 'none') {
+    const symClose = symbolPanel.querySelector<HTMLButtonElement>('.dialog-close-btn')
+    if (symClose) {
+      e.preventDefault()
+      symClose.click()
+      return
+    }
+  }
+  const closeBtn = topOverlay.querySelector<HTMLButtonElement>('.dialog-close-btn')
+  if (closeBtn) {
+    e.preventDefault()
+    closeBtn.click()
+  }
+})
+
 async function handleToolbarAction(action: string, title: string): Promise<void> {
+  if (action === 'align_menu') {
+    toolbarAlignPopoverEl?.classList.toggle('open')
+    return
+  }
+  closeAlignPopover()
   if (action === 'trimming') {
     toggleTrimMode()
     return
@@ -671,11 +951,33 @@ async function handleToolbarAction(action: string, title: string): Promise<void>
   exitTrimMode()
 
   if (action === 'undo') {
+    flushNudgeUndo()
     undo(graphAreaEl)
   } else if (action === 'redo') {
+    flushNudgeUndo()
     redo(graphAreaEl)
   } else if (action === 'delete') {
     if (deleteSelectedObjects()) pushUndoState()
+  } else if (action === 'cut') {
+    if (cutSelectedObjects()) pushUndoState()
+  } else if (action === 'copy') {
+    copySelectedObjects()
+  } else if (action === 'paste') {
+    const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0] || null
+    if (pasteClipboardObjects(svg)) pushUndoState()
+  } else if (action === 'duplicate') {
+    if (duplicateSelectedObjects()) pushUndoState()
+  } else if (
+    action === 'align_left' ||
+    action === 'align_center_h' ||
+    action === 'align_right' ||
+    action === 'align_top' ||
+    action === 'align_middle_v' ||
+    action === 'align_bottom' ||
+    action === 'distribute_h' ||
+    action === 'distribute_v'
+  ) {
+    if (alignSelectedObjects(action)) pushUndoState()
   } else if (action === 'new') {
     await handleNewProject()
     } else if (action === 'new_plot' || title === 'New Plot') {
@@ -695,6 +997,8 @@ async function handleToolbarAction(action: string, title: string): Promise<void>
     showConstantDialog(constantOverlayEl)
   } else if (action === 'chart' || title === 'Chart') {
     showPropertyDialog(propOverlayEl)
+  } else if (action === 'help' || title === 'Help') {
+    if (helpOverlayEl) showHelpDialog(helpOverlayEl)
   } else if (action === 'read-value' || action === 'read_value' || title === 'Read Value') {
     if (isReadValueOpen() && readValueOverlayEl) {
       hideReadValueDialog(readValueOverlayEl)
@@ -744,7 +1048,9 @@ if (ctxMenuEl) {
 }
 
 graphAreaEl.addEventListener('mousedown', (e) => {
-  if (isReadValueMode() || isPropertyTabMode()) return
+  if (e.button !== 0) return
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return
+  if (isReadValueMode() || isMaskingMode() || isPropertyTabMode()) return
   const target = e.target as HTMLElement
   if (target.closest('.plot-svg, .plot-overlay')) return
   setObjectSelection([])
@@ -752,21 +1058,40 @@ graphAreaEl.addEventListener('mousedown', (e) => {
 
 let lastPlotClickTime = 0
 let lastPlotClickSvg: SVGSVGElement | null = null
+let lastPlotClickZone: 'x' | 'y' | 'inside' | null = null
 graphAreaEl.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
   if (wasTouchInteractionRecent()) return
-  if (isReadValueMode() || isPropertyTabMode()) return
+  if (isReadValueMode() || isMaskingMode() || isPropertyTabMode()) return
   const target = e.target as HTMLElement
   if (target.closest('[data-dir]')) return
-  const svg = target.closest('.plot-svg') as SVGSVGElement | null
+  let svg = target.closest('.plot-svg') as SVGSVGElement | null
+  let outerTitleAxis: 'x' | 'y' | null = null
+  if (!svg) {
+    for (const candidate of getAllPlotSvgs(graphAreaEl).reverse()) {
+      const hitAxis = hitTestAxisTitleMargin(candidate, e.clientX, e.clientY)
+      if (hitAxis) {
+        svg = candidate
+        outerTitleAxis = hitAxis
+        break
+      }
+    }
+  }
   if (!svg) return
   const now = Date.now()
-  if (now - lastPlotClickTime < 350 && lastPlotClickSvg === svg) {
+  const clickZone = outerTitleAxis ?? 'inside'
+  if (now - lastPlotClickTime < 350 && lastPlotClickSvg === svg && lastPlotClickZone === clickZone) {
     lastPlotClickTime = 0
     lastPlotClickSvg = null
+    lastPlotClickZone = null
     e.stopPropagation()
     e.preventDefault()
     setSelectedPlotSvg(svg)
+
+    if (outerTitleAxis) {
+      openAxisTitleDialog(outerTitleAxis)
+      return
+    }
 
     const axisDir = hitTestAxisArea(svg, e.clientX, e.clientY)
     if (axisDir) {
@@ -784,6 +1109,7 @@ graphAreaEl.addEventListener('mousedown', (e) => {
   }
   lastPlotClickTime = now
   lastPlotClickSvg = svg
+  lastPlotClickZone = clickZone
 })
 
 // Initialize Plot drag & resize listeners
@@ -896,6 +1222,38 @@ subscribeUndoState(updateUndoRedoButtons)
 subscribeUndoState(updateProjectTitle)
 updateUndoRedoButtons()
 
+function updateSelectionToolbarButtons(): void {
+  const sel = getSelectedObjects()
+  const hasCopyable = sel.some(
+    (o) => o.kind === 'legend' || o.kind === 'annotation' || o.kind === 'dot' || o.kind === 'figure'
+  )
+  const hasClip = hasObjectClipboard()
+  const setDisabled = (action: string, disabled: boolean) => {
+    document
+      .querySelectorAll<HTMLElement>(`.toolbar .toolbar-btn[data-action="${action}"]`)
+      .forEach((el) => {
+        el.classList.toggle('disabled', disabled)
+        if (disabled) el.setAttribute('aria-disabled', 'true')
+        else el.removeAttribute('aria-disabled')
+      })
+  }
+  setDisabled('cut', !hasCopyable)
+  setDisabled('copy', !hasCopyable)
+  setDisabled('duplicate', !hasCopyable)
+  setDisabled('paste', !hasClip)
+  setDisabled('delete', sel.length === 0)
+  setDisabled('align_menu', sel.length < 2)
+  if (sel.length < 2) closeAlignPopover()
+  for (const a of ['align_left', 'align_center_h', 'align_right', 'align_top', 'align_middle_v', 'align_bottom']) {
+    setDisabled(a, sel.length < 2)
+  }
+  setDisabled('distribute_h', sel.length < 3)
+  setDisabled('distribute_v', sel.length < 3)
+}
+
+subscribeSelectionState(updateSelectionToolbarButtons)
+updateSelectionToolbarButtons()
+
 const noticeEl = document.querySelector<HTMLElement>('#appNotice')
 if (noticeEl) initNotice(noticeEl)
 
@@ -930,7 +1288,7 @@ const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
     refreshPending = true
-    if (autoUpdateEnabled) showPwaToast()
+    if (getAppSettings().autoUpdate) showPwaToast()
   },
   onOfflineReady() {
     const statusFileEl = document.querySelector<HTMLElement>('#statusFileText')
@@ -951,6 +1309,17 @@ pwaUpdateBtn?.addEventListener('click', () => {
   updateSW()
 })
 pwaDismissBtn?.addEventListener('click', hidePwaToast)
+
+subscribeAppSettings((next, prev) => {
+  if (next.recentFilesLimit !== prev.recentFilesLimit) updateRecentFilesMenu()
+  if (next.autoUpdate === prev.autoUpdate) return
+  if (next.autoUpdate) {
+    if (refreshPending) showPwaToast()
+    if (swRegistration) void swRegistration.update().catch(() => {})
+  } else {
+    hidePwaToast()
+  }
+})
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -1013,9 +1382,31 @@ graphAreaEl.addEventListener('contextmenu', (e) => {
     return
   }
   const target = e.target as HTMLElement
-  const svg = getPlotSvgFromElement(target)
-  if (!svg) return
-  setObjectSelection([{ kind: 'plot', svg }])
+  const rect = graphAreaEl.getBoundingClientRect()
+  const zoom = getCanvasZoom()
+  const gx = (e.clientX - rect.left) / zoom
+  const gy = (e.clientY - rect.top) / zoom
+
+  const hit = findSelectableHitAt(gx, gy)
+  const svg = hit?.svg || getPlotSvgFromElement(target)
+  if (!svg && !hasObjectClipboard() && getSelectedObjects().length === 0) return
+
+  if (hit) {
+    if (!isObjectSelected(hit)) {
+      setObjectSelection([hit])
+    }
+  } else if (svg) {
+    const curSel = getSelectedObjects()
+    const hasInnerInSvg = curSel.some((o) => o.svg === svg && o.kind !== 'plot')
+    if (!hasInnerInSvg) {
+      setObjectSelection([{ kind: 'plot', svg }])
+    }
+  }
+
+  const sel = getSelectedObjects()
+  const delEl = ctxMenuEl.querySelector<HTMLElement>('[data-ctx="delete"]')
+  if (delEl) delEl.classList.toggle('disabled', sel.length === 0)
+
   e.preventDefault()
   showContextMenu(ctxMenuEl, e.clientX, e.clientY)
 })
@@ -1043,8 +1434,14 @@ const doZoomStep = (delta: number): void => {
 initAppShortcuts({
   deleteSelectedObjects,
   pushUndoState,
-  undo: () => undo(graphAreaEl),
-  redo: () => redo(graphAreaEl),
+  undo: () => {
+    flushNudgeUndo()
+    undo(graphAreaEl)
+  },
+  redo: () => {
+    flushNudgeUndo()
+    redo(graphAreaEl)
+  },
   handleSaveProject,
   handleSaveAsProject,
   openFileDialog: () => {
@@ -1055,8 +1452,18 @@ initAppShortcuts({
   resetZoom: () => {
     if (workspaceEl && graphAreaEl) resetCanvasZoom(workspaceEl, graphAreaEl, statusCoordsEl)
   },
-  openXAxis: () => showAxisDialog(axisOverlayEl, 'x'),
-  openYAxis: () => showAxisDialog(axisOverlayEl, 'y'),
+  selectAll: () => {
+    const entries = getSelectableObjects()
+    const activeSvg = getSelectedPlotSvg()
+    const inner = activeSvg
+      ? entries.filter((entry) => entry.obj.svg === activeSvg && entry.obj.kind !== 'plot').map((entry) => entry.obj)
+      : []
+    if (inner.length > 0) {
+      setObjectSelection(inner)
+    } else {
+      setObjectSelection(entries.filter((entry) => entry.obj.kind === 'plot').map((entry) => entry.obj))
+    }
+  },
 })
 
 registerShortcut({ key: 'b', ctrlOrCmd: true }, (e) => {
@@ -1067,10 +1474,70 @@ registerShortcut({ key: 'g', ctrlOrCmd: true }, (e) => {
   e.preventDefault()
   showConstantDialog(constantOverlayEl)
 })
-registerShortcut({ key: 'a', ctrlOrCmd: true }, (e) => {
+registerShortcut({ key: 'r', ctrlOrCmd: true, shift: true }, (e) => {
   e.preventDefault()
   const svg = resolveAnalyzeSvg()
   if (svg && runAnalyzeRepeat(svg) === null) showAnalyzeDialog(analyzeOverlayEl, 'fit')
+})
+
+document.addEventListener('keydown', (e: KeyboardEvent) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  if (isReadValueMode() || isMaskingMode() || isTrimmingMode() || isShapeDrawing()) return
+  const active = document.activeElement as HTMLElement | null
+  if (active) {
+    const tag = active.tagName.toLowerCase()
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable) return
+  }
+  const hasOpenModal = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay')).some(
+    (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
+  )
+  if (hasOpenModal) return
+  const step = (e.shiftKey ? 10 : 1) * getAppSettings().nudgePx
+  const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+  const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+  if (nudgeSelectedObjects(dx, dy)) {
+    e.preventDefault()
+    if (nudgeUndoTimer !== null) window.clearTimeout(nudgeUndoTimer)
+    nudgeUndoTimer = window.setTimeout(() => {
+      nudgeUndoTimer = null
+      pushUndoState()
+    }, 300)
+  }
+})
+registerShortcut({ key: 'f1' }, (e) => {
+  e.preventDefault()
+  if (helpOverlayEl) showHelpDialog(helpOverlayEl)
+})
+registerShortcut({ key: 'f3' }, (e) => {
+  e.preventDefault()
+  if (calculatorOverlayEl) showCalculatorDialog(calculatorOverlayEl)
+})
+registerShortcut({ key: 'x', ctrlOrCmd: true }, (e) => {
+  if (window.getSelection()?.toString()) return
+  if (cutSelectedObjects()) {
+    e.preventDefault()
+    pushUndoState()
+  }
+})
+registerShortcut({ key: 'c', ctrlOrCmd: true }, (e) => {
+  if (window.getSelection()?.toString()) return
+  if (copySelectedObjects()) {
+    e.preventDefault()
+  }
+})
+registerShortcut({ key: 'v', ctrlOrCmd: true }, (e) => {
+  const svg = getSelectedPlotSvg() || getAllPlotSvgs(graphAreaEl)[0] || null
+  if (pasteClipboardObjects(svg)) {
+    e.preventDefault()
+    pushUndoState()
+  }
+})
+registerShortcut({ key: 'd', ctrlOrCmd: true }, (e) => {
+  if (duplicateSelectedObjects()) {
+    e.preventDefault()
+    pushUndoState()
+  }
 })
 
 // ── Mobile: header + footer bars ──
@@ -1106,7 +1573,6 @@ if (mobileMenuBtn && menubarEl) {
     if (!item) return
     if (item.closest('.menu-submenu')) return
     if (item.classList.contains('has-submenu')) return
-    if (item.hasAttribute('data-keep-open')) return
     closeDrawer()
   })
 

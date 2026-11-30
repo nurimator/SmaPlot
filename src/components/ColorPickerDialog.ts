@@ -1,4 +1,4 @@
-import { makeDraggable } from '../utils/draggable.ts'
+import { bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 export interface ColorPickerOptions {
   initialColor: string
@@ -417,6 +417,7 @@ export function initColorPickerDialog(overlayEl: HTMLElement): void {
     currentVal = hsv.v
 
     overlayEl.style.display = 'flex'
+    if (dialogEl) bringDialogToFront(dialogEl)
     renderCustomGrid()
     requestAnimationFrame(() => {
       updateUI()

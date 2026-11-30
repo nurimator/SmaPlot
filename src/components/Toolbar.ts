@@ -5,6 +5,7 @@ export function initToolbar(
   const toolbarBtns = container.querySelectorAll<HTMLElement>('.toolbar-btn')
   toolbarBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.classList.contains('disabled')) return
       const action = btn.getAttribute('data-action') || ''
       const title = btn.getAttribute('title') || ''
       onActionClick(action, title)

@@ -15,7 +15,8 @@ export function generateMarqueeSvg(
   mLeft: number,
   mTop: number,
   mWidth: number,
-  mHeight: number
+  mHeight: number,
+  onlySvg?: SVGSVGElement | null
 ): string {
   const masterSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   masterSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
@@ -41,7 +42,9 @@ export function generateMarqueeSvg(
   masterBg.setAttribute('pointer-events', 'all')
   masterSvg.appendChild(masterBg)
 
-  const plots = Array.from(graphAreaEl.querySelectorAll<SVGSVGElement>('.plot-svg'))
+  const plots = onlySvg
+    ? [onlySvg]
+    : Array.from(graphAreaEl.querySelectorAll<SVGSVGElement>('.plot-svg')).filter((el) => el.style.display !== 'none')
   plots.forEach((svg) => {
     const leftPx = parseFloat(svg.style.left) || 0
     const topPx = parseFloat(svg.style.top) || 0
@@ -532,4 +535,54 @@ export function initMarqueeExport(
       hideMarqueeExport(marqueeCtxMenuEl)
     }
   })
+}
+
+export function getPlotExportBounds(
+  graphAreaEl: HTMLElement,
+  svg?: SVGSVGElement | null,
+  marginPx = 12
+): { left: number; top: number; width: number; height: number } | null {
+  const targets = svg
+    ? [svg]
+    : Array.from(graphAreaEl.querySelectorAll<SVGSVGElement>('.plot-svg')).filter((el) => el.style.display !== 'none')
+  if (targets.length === 0) return null
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const el of targets) {
+    const l = parseFloat(el.style.left) || 0
+    const t = parseFloat(el.style.top) || 0
+    const w = parseFloat(el.style.width) || 400
+    const h = parseFloat(el.style.height) || 300
+    if (l < minX) minX = l
+    if (t < minY) minY = t
+    if (l + w > maxX) maxX = l + w
+    if (t + h > maxY) maxY = t + h
+  }
+  return {
+    left: minX - marginPx,
+    top: minY - marginPx,
+    width: Math.max(20, maxX - minX + marginPx * 2),
+    height: Math.max(20, maxY - minY + marginPx * 2),
+  }
+}
+
+export async function exportPlotRegion(
+  graphAreaEl: HTMLElement,
+  bounds: { left: number; top: number; width: number; height: number },
+  format: 'svg' | 'png' | 'jpg' | 'clipboard',
+  scale = 4,
+  customBaseName?: string,
+  onlySvg?: SVGSVGElement | null
+): Promise<boolean> {
+  const svgCode = generateMarqueeSvg(graphAreaEl, bounds.left, bounds.top, bounds.width, bounds.height, onlySvg)
+  const base = (customBaseName || getExportBaseName()).replace(/\.(svg|png|jpg|jpeg)$/i, '') || 'plot'
+  if (format === 'clipboard') return copySvgToClipboard(svgCode)
+  if (format === 'svg') {
+    downloadSvgFile(svgCode, `${base}.svg`)
+    return true
+  }
+  if (format === 'png') return downloadPngFile(svgCode, bounds.width, bounds.height, `${base}.png`, scale)
+  return downloadJpgFile(svgCode, bounds.width, bounds.height, `${base}.jpg`, scale)
 }

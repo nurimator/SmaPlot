@@ -10,6 +10,188 @@
     <title>SmaPlot - Untitled</title>
   </head>
   <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+      <symbol id="soft-pastel-newFile" viewBox="0 0 24 24">
+        <path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5L14 3.5z" fill="#bae6fd" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M14 3.5v4a1 1 0 0 0 1 1h4" fill="#e0f2fe" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M12 12v4M10 14h4" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-newPlot" viewBox="0 0 24 24">
+        <path d="M12.5 19.5H6A2.5 2.5 0 0 1 3.5 17V6A2.5 2.5 0 0 1 6 3.5h11A2.5 2.5 0 0 1 19.5 6v6.5" fill="#bbf7d0" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M6.5 14l2.8-3.8 2.4 2 3.3-4.2" fill="none" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M17.5 14.5v6M14.5 17.5h6" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-preview" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="12" height="15" rx="2.5" fill="#fde68a" stroke="#334155" stroke-width="1.5"/>
+        <path d="M7.5 8.5h5M7.5 11.5h3.5" stroke="#b45309" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="15.5" cy="15" r="4" fill="#e0f2fe" stroke="#334155" stroke-width="1.5"/>
+        <path d="M18.5 18l2 2" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-openFile" viewBox="0 0 24 24">
+        <path d="M3.5 17.2V6.8A1.8 1.8 0 0 1 5.3 5h4.2l1.8 2h6.9A1.8 1.8 0 0 1 20 8.8V11H6.2z" fill="#fcd34d" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M3.5 17.2l2.1-5.6a1.5 1.5 0 0 1 1.4-1h13a1.2 1.2 0 0 1 1.15 1.55l-1.5 5.4A2 2 0 0 1 17.7 19H5.3a1.8 1.8 0 0 1-1.8-1.8z" fill="#fef08a" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="soft-pastel-print" viewBox="0 0 24 24">
+        <rect x="6.5" y="4" width="11" height="5" rx="1.5" fill="#e0f2fe" stroke="#334155" stroke-width="1.5"/>
+        <rect x="3.5" y="8.5" width="17" height="8" rx="2.5" fill="#ddd6fe" stroke="#334155" stroke-width="1.5"/>
+        <rect x="7" y="13.5" width="10" height="6.5" rx="1.5" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+        <circle cx="17" cy="11.5" r="1.1" fill="#fb7185"/>
+      </symbol>
+      <symbol id="soft-pastel-addText" viewBox="0 0 24 24">
+        <rect x="3" y="4.5" width="18" height="15" rx="4" fill="#fef08a" stroke="#334155" stroke-width="1.5"/>
+        <text x="12" y="15.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#334155">AB</text>
+      </symbol>
+      <symbol id="soft-pastel-addRect" viewBox="0 0 24 24">
+        <rect x="4.5" y="4.5" width="15" height="15" rx="4" fill="#a5f3fc" stroke="#334155" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="soft-pastel-addArrow" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" fill="#ffe4e6" stroke="#f43f5e" stroke-width="1.5"/>
+        <path d="M15.8 8.2L8.5 15.5" stroke="#e11d48" stroke-width="2" stroke-linecap="round"/>
+        <path d="M13.5 15.5H8.5v-5" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="soft-pastel-trimZoom" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="14" height="14" rx="2" fill="#fef9c3"/>
+        <path d="M3 6.5V5a2 2 0 0 1 2-2h1.5M9.5 3h2M14.5 3H15a2 2 0 0 1 2 2v1.5M3 9.5v2M3 14.5V15a2 2 0 0 0 2 2h1.5M17 9.2v1.3M9.2 17h1.3" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="15.2" cy="15.2" r="4.8" fill="#fde68a" stroke="#334155" stroke-width="1.5"/>
+        <path d="M18.6 18.6L21.2 21.2" stroke="#334155" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M15.2 13v4.4M13 15.2h4.4" stroke="#b45309" stroke-width="1.7" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="soft-pastel-readValue" viewBox="0 0 24 24">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.6"/>
+        <path d="M5.5 15c2-5.5 4-5.5 6.5 0s4.5 3.5 6.5-1" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M13.5 4.5v15M4.5 14h15" stroke="#fb7185" stroke-width="1.6"/>
+        <circle cx="13.5" cy="14" r="2.2" fill="#f43f5e"/>
+      </symbol>
+      <symbol id="soft-pastel-addConst" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="5" fill="#ddd6fe" stroke="#334155" stroke-width="1.5"/>
+        <text x="12" y="16" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#4c1d95">C</text>
+      </symbol>
+      <symbol id="soft-pastel-layerUp" viewBox="0 0 24 24">
+        <rect x="9.5" y="9.5" width="10.5" height="10.5" rx="3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.4"/>
+        <rect x="4" y="4" width="10.5" height="10.5" rx="3" fill="#bbf7d0" stroke="#334155" stroke-width="1.5"/>
+      </symbol>
+      <symbol id="soft-pastel-layerDown" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="10.5" height="10.5" rx="3" fill="#cbd5e1" stroke="#64748b" stroke-width="1.4"/>
+        <rect x="9.5" y="9.5" width="10.5" height="10.5" rx="3" fill="#fed7aa" stroke="#334155" stroke-width="1.5"/>
+      </symbol>
+      <symbol id="soft-pastel-refresh" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" fill="#fecdd3" stroke="#e11d48" stroke-width="1.5"/>
+        <path d="M12 7.5v5.5" stroke="#e11d48" stroke-width="2.3" stroke-linecap="round"/>
+        <circle cx="12" cy="16.3" r="1.3" fill="#e11d48"/>
+      </symbol>
+      <symbol id="soft-pastel-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8.5" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>
+        <path d="M9.7 9.5a2.4 2.4 0 0 1 4.6.8c0 1.5-2.3 2-2.3 3.4" fill="none" stroke="#0369a1" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="12" cy="16.7" r="1.2" fill="#0369a1"/>
+      </symbol>
+      <symbol id="soft-pastel-save" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3.5h10.5L20.5 7.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5z" fill="#bae6fd"/>
+        <path d="M7.5 3.5V8a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3.5" fill="#e0f2fe"/>
+        <path d="M13 5.4v1.6" stroke="#0284c7"/>
+        <path d="M7 20.5v-6A1.5 1.5 0 0 1 8.5 13h7a1.5 1.5 0 0 1 1.5 1.5v6z" fill="#ffffff"/>
+        <path d="M9.5 16.5h5" stroke="#0284c7"/>
+      </symbol>
+      <symbol id="soft-pastel-cut" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6.5" cy="7" r="3" fill="#fecdd3" stroke="#e11d48"/>
+        <circle cx="6.5" cy="17" r="3" fill="#fecdd3" stroke="#e11d48"/>
+        <path d="M9 9l11 9.5M9 15l11-9.5"/>
+      </symbol>
+      <symbol id="soft-pastel-copy" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8.5" y="8.5" width="11.5" height="12" rx="3" fill="#bae6fd" fill-opacity="0.75" stroke="#0284c7"/>
+        <path d="M15.5 8.5V5.5a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2.5" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-paste" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="5.5" width="14" height="15" rx="3" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="8.5" y="3" width="7" height="4" rx="2" fill="#ffffff" fill-opacity="0.9" stroke="#0284c7"/>
+        <path d="M8.5 11.5h7M8.5 15h5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-duplicate" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8.5" y="8.5" width="11.5" height="12" rx="3" fill="#bbf7d0" fill-opacity="0.85" stroke="#16a34a"/>
+        <path d="M15.5 8.5V5.5a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2.5" fill="none"/>
+        <path d="M14.25 12v5M11.75 14.5h5" stroke="#15803d"/>
+      </symbol>
+      <symbol id="soft-pastel-delete" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.5 7h15"/>
+        <path d="M9.5 4h5a1 1 0 0 1 1 1v2h-7V5a1 1 0 0 1 1-1z" fill="#e2e8f0"/>
+        <path d="M6.5 7l1 12a2 2 0 0 0 2 1.8h5a2 2 0 0 0 2-1.8l1-12z" fill="#fecdd3" stroke="#e11d48"/>
+        <path d="M10.2 11v5.5M13.8 11v5.5" stroke="#e11d48"/>
+      </symbol>
+      <symbol id="soft-pastel-undo" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 7L4.5 11.5 9 16" stroke="#0284c7"/>
+        <path d="M5 11.5h9a5 5 0 0 1 0 10h-2.5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-redo" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 7l4.5 4.5L15 16" stroke="#0284c7"/>
+        <path d="M19 11.5h-9a5 5 0 0 0 0 10h2.5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-align" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="4" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="7.5" y="6" width="12.5" height="4.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="7.5" y="13.5" width="8.5" height="4.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-alignCenterH" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="3.5" x2="12" y2="20.5" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="5" y="6" width="14" height="4.5" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+        <rect x="7.5" y="13.5" width="9" height="4.5" rx="2" fill="#ffffff"/>
+      </symbol>
+      <symbol id="soft-pastel-alignRight" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="20" y1="4" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="4" y="6" width="12.5" height="4.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="8" y="13.5" width="8.5" height="4.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-alignTop" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="7.5" width="4.5" height="12.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="13.5" y="7.5" width="4.5" height="8.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-alignMiddleV" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3.5" y1="12" x2="20.5" y2="12" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="5" width="4.5" height="14" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+        <rect x="13.5" y="7.5" width="4.5" height="9" rx="2" fill="#ffffff"/>
+      </symbol>
+      <symbol id="soft-pastel-alignBottom" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="20" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="4" width="4.5" height="12.5" rx="2" fill="#bae6fd" fill-opacity="0.75"/>
+        <rect x="13.5" y="8" width="4.5" height="8.5" rx="2" fill="none"/>
+      </symbol>
+      <symbol id="soft-pastel-distributeH" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="4" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <line x1="20" y1="4" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="9.5" y="6" width="5" height="12" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+      </symbol>
+      <symbol id="soft-pastel-distributeV" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="1.80"/>
+        <line x1="4" y1="20" x2="20" y2="20" stroke="#0284c7" stroke-width="1.80"/>
+        <rect x="6" y="9.5" width="12" height="5" rx="2" fill="#bae6fd" fill-opacity="0.85"/>
+      </symbol>
+      <symbol id="soft-pastel-color" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H17a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.7 3.5 12 3.5z" fill="#bae6fd" fill-opacity="0.75"/>
+        <circle cx="8" cy="10.5" r="1.2" fill="#fb7185" stroke="none"/>
+        <circle cx="11.5" cy="7.5" r="1.2" fill="#f59e0b" stroke="none"/>
+        <circle cx="15.5" cy="9" r="1.2" fill="#10b981" stroke="none"/>
+        <circle cx="8.5" cy="14.8" r="1.2" fill="#0284c7" stroke="none"/>
+      </symbol>
+      <symbol id="soft-pastel-size" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke-dasharray="2.5 2"/>
+        <path d="M15.5 8.5L8.5 15.5" stroke="#0284c7"/>
+        <path d="M11.5 8.5h4v4M12.5 15.5h-4v-4" stroke="#0284c7"/>
+      </symbol>
+      <symbol id="soft-pastel-snap" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.5 4.5v7.5a5.5 5.5 0 0 0 11 0V4.5" stroke="#334155" stroke-width="1.85"/>
+        <path d="M6.5 4.5h3.5v4H6.5zM14 4.5h3.5v4H14z" fill="#fb7185" fill-opacity="0.85" stroke="#fb7185"/>
+        <path d="M10 8.5v3.5a2 2 0 0 0 4 0V8.5" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-zoomIn" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.5" cy="10.5" r="6.5" fill="#bae6fd" fill-opacity="0.75" stroke="#0284c7"/>
+        <path d="M15.4 15.4L20 20" stroke="#334155" stroke-width="1.90"/>
+        <path d="M10.5 7.5v6M7.5 10.5h6" stroke="#334155"/>
+      </symbol>
+      <symbol id="soft-pastel-zoomOut" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.5" cy="10.5" r="6.5" fill="#bae6fd" fill-opacity="0.75" stroke="#0284c7"/>
+        <path d="M15.4 15.4L20 20" stroke="#334155" stroke-width="1.90"/>
+        <path d="M7.5 10.5h6" stroke="#334155"/>
+      </symbol>
+    </svg>
     <input type="file" id="globalFileInput" accept=".smp,.SMP,.sma,.SMA,.txt,.TXT,.dat,.DAT,.csv,.CSV,.prn,.PRN,.asc,.ASC" multiple style="display: none;" />    <div id="app" class="app">
       <!-- Title Bar -->
       <header class="titlebar">
@@ -27,14 +209,14 @@
           <span class="icon icon-menu"></span>
         </button>
         <div class="mobile-header-sep"></div>
-          <div class="toolbar-btn" title="New Project" data-action="new"><span class="icon icon-file-text"></span></div>
-        <div class="toolbar-btn" title="New Plot" data-action="new_plot"><span class="icon icon-square-plus-2"></span></div>
-        <div class="toolbar-btn" title="Open" data-action="open"><span class="icon icon-folder-open"></span></div>
-        <div class="toolbar-btn" title="Save" data-action="save"><span class="icon icon-device-floppy"></span></div>
+        <div class="toolbar-btn" title="New Project" data-action="new"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newFile"/></svg></div>
+        <div class="toolbar-btn" title="New Plot" data-action="new_plot"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newPlot"/></svg></div>
+        <div class="toolbar-btn" title="Open" data-action="open"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-openFile"/></svg></div>
+        <div class="toolbar-btn" title="Save" data-action="save"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-save"/></svg></div>
         <div class="mobile-header-sep"></div>
-        <div class="toolbar-btn" title="Undo" data-action="undo"><span class="icon icon-arrow-back-up"></span></div>
-        <div class="toolbar-btn" title="Redo" data-action="redo"><span class="icon icon-arrow-forward-up"></span></div>
-        <div class="toolbar-btn" title="Delete" data-action="delete"><span class="icon icon-trash"></span></div>
+        <div class="toolbar-btn" title="Undo" data-action="undo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-undo"/></svg></div>
+        <div class="toolbar-btn" title="Redo" data-action="redo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-redo"/></svg></div>
+        <div class="toolbar-btn" title="Delete" data-action="delete"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-delete"/></svg></div>
       </header>
 
       <!-- Menu Bar -->
@@ -46,20 +228,13 @@
               <div class="dropdown-item" data-action="new">New Project</div>
               <div class="dropdown-item" data-action="new_plot">New Plot(I)</div>
               <div class="dropdown-item" data-action="delete">Delete</div>
-              <div class="dropdown-item" data-action="delete_all">Delete all<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="delete_all">Delete all</div>
               <div class="dropdown-item" data-action="load">Load</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="save">Save</div>
               <div class="dropdown-item" data-action="save_as">Save as..</div>
-              <div class="dropdown-item" data-action="save_all_graph">Save all graph as ...<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="save_as_default">Save as default<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="template">Template<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
               <div class="dropdown-separator"></div>
-              <div class="dropdown-item" data-action="print">Print<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="printer_setup">Printer setup<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="page_setup">Page setup<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="preview">Preview(V)<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="export">Export<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="export">Export</div>
               <div id="recentFilesSection" style="display: none;">
                 <div class="dropdown-separator"></div>
                 <div id="recentFilesList"></div>
@@ -70,29 +245,30 @@
             Data<span class="menu-accel"> (D)</span>
             <div class="menu-dropdown">
               <div class="dropdown-item" data-action="open_data_file">Open data file</div>
-              <div class="dropdown-item" data-action="close_data_file">Close data file<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="create_new_data">Create new data<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="update">Update<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="view_switch">View switch(D)<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="close_data_file">Close data file</div>
+              <div class="dropdown-item" data-action="create_new_data">Create new data</div>
+              <div class="dropdown-item" data-action="update">Update</div>
+              <div class="dropdown-item" data-action="view_switch">View switch(D)</div>
               <div class="dropdown-separator"></div>
-              <div class="dropdown-item" data-action="edit_data_file">Edit data file<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="save_data">Save Data<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="edit_data_file">Edit data file</div>
+              <div class="dropdown-item" data-action="save_data">Save Data</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="read_value">Read Value</div>
-              <div class="dropdown-item" data-action="data_mask">Data Mask<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="data_mask">Data Mask</div>
             </div>
           </div>
           <div class="menu-item" data-menu="edit" data-accesskey="e">
             Edit<span class="menu-accel"> (E)</span>
             <div class="menu-dropdown">
-              <div class="dropdown-item" data-action="copy_graph">Copy graph<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="paste_data">Paste data<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="copy_graph">Copy graph</div>
+              <div class="dropdown-item" data-action="paste_data">Paste data</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="undo">Undo</div>
               <div class="dropdown-item" data-action="redo">Redo</div>
-              <div class="dropdown-item" data-action="cut">Cut<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="copy">Copy<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="paste">Paste<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="cut">Cut</div>
+              <div class="dropdown-item" data-action="copy">Copy</div>
+              <div class="dropdown-item" data-action="paste">Paste</div>
+              <div class="dropdown-item" data-action="duplicate">Duplicate</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="delete">Delete</div>
             </div>
@@ -122,10 +298,10 @@
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="trimming">Trimming</div>
               <div class="dropdown-item" data-action="frame">Frame</div>
-              <div class="dropdown-item" data-action="zoom_rate">Zoom rate<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="zoom_rate">Zoom rate</div>
               <div class="dropdown-separator"></div>
-              <div class="dropdown-item" data-action="display_all">Display All<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="display_one">Display One<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="display_all">Display All</div>
+              <div class="dropdown-item" data-action="display_one">Display One</div>
             </div>
           </div>
           <div class="menu-item" data-menu="insert" data-accesskey="i">
@@ -137,15 +313,23 @@
               <div class="dropdown-item" data-action="r_axis_title">R-axis title</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="strings">Strings</div>
-              <div class="dropdown-item" data-action="paste_clipboard">Paste from clipboard<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="paste_clipboard">Paste from clipboard</div>
               <div class="dropdown-item" data-action="insert_legend">Insert Legend (E)</div>
-              <div class="dropdown-item" data-action="justification">Justification<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="arrow">Arrow</div>
-              <div class="dropdown-item" data-action="dot">Dot<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="dot">Dot</div>
               <div class="dropdown-item" data-action="rectangle">Rectangle</div>
-              <div class="dropdown-item" data-action="figure">Figure<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="order">Order<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
+              <div class="dropdown-item" data-action="figure">Figure</div>
+              <div class="dropdown-item has-submenu">
+                <div class="submenu-header">
+                  <span>Order</span>
+                  <span class="icon icon-chevron-right dropdown-arrow" style="width:14px;height:14px"></span>
+                </div>
+                <div class="menu-submenu">
+                  <div class="dropdown-item" data-action="order_up">Bring Forward</div>
+                  <div class="dropdown-item" data-action="order_down">Send Backward</div>
+                </div>
+              </div>
             </div>
           </div>
           <div class="menu-item" data-menu="analyze" data-accesskey="a">
@@ -190,11 +374,12 @@
                   <div class="dropdown-item" data-action="ext_peak">Peak Detect</div>
                 </div>
               </div>
-              <div class="dropdown-item" data-action="analyze_repeat">Repeat Ctrl+A</div>
+              <div class="dropdown-item" data-action="analyze_repeat">Repeat</div>
               <div class="dropdown-item" data-action="analyze_clear">Clear</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="function_a">Draw Function(A)</div>
               <div class="dropdown-item" data-action="setup_constants">Setup Constants(P) Ctrl+G</div>
+              <div class="dropdown-item" data-action="calculator">Scientific Calculator</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="copy_clipboard">Copy to Clipboard</div>
             </div>
@@ -202,17 +387,9 @@
           <div class="menu-item" data-menu="option" data-accesskey="o">
             Option<span class="menu-accel"> (O)</span>
             <div class="menu-dropdown">
-              <div class="dropdown-item" data-action="setup">Setup<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="arithmetic">Arithmetic operation<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="macro">Macro<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="registration">Registration<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-            </div>
-          </div>
-          <div class="menu-item" data-menu="help" data-accesskey="h">
-            Help<span class="menu-accel"> (H)</span>
-            <div class="menu-dropdown">
-              <div class="dropdown-item" data-action="help">Help<span class="menu-soon-icon" aria-label="coming soon"><span class="icon icon-alert-triangle"></span></span></div>
-              <div class="dropdown-item" data-action="auto_update" data-keep-open>Auto Update</div>
+              <div class="dropdown-item" data-action="setup">Settings</div>
+              <div class="dropdown-separator"></div>
+              <div class="dropdown-item" data-action="help">Help</div>
               <div class="dropdown-item" data-action="about">About</div>
             </div>
           </div>
@@ -222,36 +399,59 @@
 
         <!-- Toolbar -->
         <div class="toolbar">
-        <div class="toolbar-btn" title="New Project" data-action="new"><span class="icon icon-file-text"></span></div>
-          <div class="toolbar-btn" title="New Plot" data-action="new_plot"><span class="icon icon-square-plus-2"></span></div>
-          <div class="toolbar-btn" title="Open" data-action="open"><span class="icon icon-folder-open"></span></div>
-          <div class="toolbar-btn" title="Save" data-action="save"><span class="icon icon-device-floppy"></span></div>
-          <div class="toolbar-btn" title="Print" data-action="print"><span class="icon icon-printer"></span></div>
+          <div class="toolbar-btn" title="New Project" data-action="new"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newFile"/></svg></div>
+          <div class="toolbar-btn" title="New Plot" data-action="new_plot"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-newPlot"/></svg></div>
+          <div class="toolbar-btn" title="Open" data-action="open"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-openFile"/></svg></div>
+          <div class="toolbar-btn" title="Save" data-action="save"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-save"/></svg></div>
           <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Undo (Ctrl+Z)" data-action="undo"><span class="icon icon-arrow-back-up"></span></div>
-          <div class="toolbar-btn" title="Redo (Ctrl+Y)" data-action="redo"><span class="icon icon-arrow-forward-up"></span></div>
-          <div class="toolbar-btn" title="Delete (Del)" data-action="delete"><span class="icon icon-trash"></span></div>
+          <div class="toolbar-btn" title="Text" data-action="text"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addText"/></svg></div>
+          <div class="toolbar-btn" title="Rectangle" data-action="rectangle"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addRect"/></svg></div>
+          <div class="toolbar-btn" title="Arrow" data-action="arrow"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addArrow"/></svg></div>
           <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Text" data-action="text"><span class="icon icon-abc"></span></div>
-          <div class="toolbar-btn" title="Rectangle" data-action="rectangle"><span class="icon icon-square toolbar-icon-rect"></span></div>
-          <div class="toolbar-btn" title="Arrow" data-action="arrow"><span class="icon icon-arrow-down-left-circle toolbar-icon-arrow"></span></div>
+          <div class="toolbar-btn" title="Trimming" data-action="trimming"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-trimZoom"/></svg></div>
+          <div class="toolbar-btn" title="Read Value" data-action="read-value"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-readValue"/></svg></div>
+          <div class="toolbar-btn" title="Constant" data-action="constant"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addConst"/></svg></div>
           <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Trimming" data-action="trimming"><span class="icon icon-zoom-in"></span></div>
-          <div class="toolbar-btn" title="Read Value" data-action="read-value"><span class="icon icon-read-value"></span></div>
-          <div class="toolbar-btn" title="Constant" data-action="constant"><span class="icon icon-letter-c"></span></div>
-          <div class="toolbar-sep"></div>
-          <div class="toolbar-btn" title="Warning" data-action="warning"><span class="icon icon-alert-triangle toolbar-icon-error"></span></div>
-          <div class="toolbar-btn" title="Help" data-action="help"><span class="icon icon-help toolbar-icon-help"></span></div>
-          <div class="toolbar-sep"></div>
-          <div class="toolbar-zoom">
+          <div class="toolbar-btn" title="Help (F1)" data-action="help"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-help"/></svg></div>
+          <div class="toolbar-right-group">
+            <div class="toolbar-btn" title="Undo (Ctrl+Z)" data-action="undo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-undo"/></svg></div>
+            <div class="toolbar-btn" title="Redo (Ctrl+Y)" data-action="redo"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-redo"/></svg></div>
+            <div class="toolbar-sep"></div>
+            <div class="toolbar-btn" title="Cut (Ctrl+X)" data-action="cut"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-cut"/></svg></div>
+            <div class="toolbar-btn" title="Copy (Ctrl+C)" data-action="copy"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-copy"/></svg></div>
+            <div class="toolbar-btn" title="Paste (Ctrl+V)" data-action="paste"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-paste"/></svg></div>
+            <div class="toolbar-btn" title="Duplicate (Ctrl+D)" data-action="duplicate"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-duplicate"/></svg></div>
+            <div class="toolbar-btn" title="Delete (Del)" data-action="delete"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-delete"/></svg></div>
+            <div class="toolbar-sep"></div>
+            <div class="toolbar-align-wrap" id="toolbarAlignWrap">
+              <div class="toolbar-btn toolbar-align-trigger" id="toolbarAlignTrigger" title="Align & Distribute" data-action="align_menu">
+                <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-align"/></svg>
+                <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 4.5 6 7.5 9 4.5"/></svg>
+              </div>
+              <div class="toolbar-align-popover" id="toolbarAlignPopover">
+                <div class="toolbar-btn" title="Align Left" data-action="align_left"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-align"/></svg></div>
+                <div class="toolbar-btn" title="Align Center (Horizontal)" data-action="align_center_h"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignCenterH"/></svg></div>
+                <div class="toolbar-btn" title="Align Right" data-action="align_right"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignRight"/></svg></div>
+                <div class="toolbar-sep"></div>
+                <div class="toolbar-btn" title="Align Top" data-action="align_top"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignTop"/></svg></div>
+                <div class="toolbar-btn" title="Align Middle (Vertical)" data-action="align_middle_v"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignMiddleV"/></svg></div>
+                <div class="toolbar-btn" title="Align Bottom" data-action="align_bottom"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-alignBottom"/></svg></div>
+                <div class="toolbar-sep"></div>
+                <div class="toolbar-btn" title="Distribute Horizontally" data-action="distribute_h"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-distributeH"/></svg></div>
+                <div class="toolbar-btn" title="Distribute Vertically" data-action="distribute_v"><svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-distributeV"/></svg></div>
+              </div>
+            </div>
+            <div class="toolbar-sep"></div>
+            <div class="toolbar-zoom">
             <button type="button" class="zoom-step-btn zoom-btn-out" title="Zoom Out (Ctrl+-)">
-              <span class="icon icon-minus"></span>
+              <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-zoomOut"/></svg>
             </button>
             <input type="range" class="zoom-slider" min="50" max="500" step="5" value="100" title="Zoom Level (Drag to adjust)">
             <button type="button" class="zoom-step-btn zoom-btn-in" title="Zoom In (Ctrl++)">
-              <span class="icon icon-plus"></span>
+              <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-zoomIn"/></svg>
             </button>
             <button type="button" class="zoom-value" title="Reset Zoom to 100% (Click to reset)">100%</button>
+          </div>
           </div>
         </div>
 
@@ -281,27 +481,27 @@
         <!-- Mobile Bottom Navigation Bar (hidden on desktop via CSS) -->
         <nav class="mobile-nav" id="mobileNav" aria-label="Mobile Navigation">
           <button class="mobile-nav-btn" title="Text" data-action="text" aria-label="Insert text">
-            <span class="icon icon-abc"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addText"/></svg>
             <span class="mobile-nav-label">Text</span>
           </button>
           <button class="mobile-nav-btn" title="Rectangle" data-action="rectangle" aria-label="Insert rectangle">
-            <span class="icon icon-square toolbar-icon-rect"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addRect"/></svg>
             <span class="mobile-nav-label">Rectangle</span>
           </button>
           <button class="mobile-nav-btn" title="Arrow" data-action="arrow" aria-label="Insert arrow">
-            <span class="icon icon-arrow-down-left-circle toolbar-icon-arrow"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addArrow"/></svg>
             <span class="mobile-nav-label">Arrow</span>
           </button>
           <button class="mobile-nav-btn" title="Trimming" data-action="trimming" aria-label="Trimming">
-            <span class="icon icon-zoom-in"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-trimZoom"/></svg>
             <span class="mobile-nav-label">Trim</span>
           </button>
           <button class="mobile-nav-btn" title="Read Value" data-action="read-value" aria-label="Read value">
-            <span class="icon icon-read-value"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-readValue"/></svg>
             <span class="mobile-nav-label">Read</span>
           </button>
           <button class="mobile-nav-btn" title="Constant" data-action="constant" aria-label="Constant">
-            <span class="icon icon-letter-c"></span>
+            <svg class="icon-svg" aria-hidden="true"><use href="#soft-pastel-addConst"/></svg>
             <span class="mobile-nav-label">Const</span>
           </button>
         </nav>
@@ -354,11 +554,11 @@
 
         <!-- Property Dialog Modal -->
         <div class="modal-overlay" id="propertyDialogOverlay" style="display: none;">
-          <div class="property-dialog" id="propertyDialog">
+          <div class="property-dialog" id="propertyDialog" role="dialog" aria-labelledby="propertyDialogTitle">
             <div class="dialog-header">
-              <span class="dialog-title">Property</span>
+              <span class="dialog-title" id="propertyDialogTitle">Property</span>
               <div class="header-btns">
-                <button class="dialog-close-btn" id="closePropDialogBtn" title="Close"><span class="icon icon-x"></span></button>
+                <button type="button" class="dialog-close-btn" id="closePropDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
               </div>
             </div>
             <div class="dialog-tabs">
@@ -373,7 +573,7 @@
                 <!-- Top File Banner Row with Path + Save & Browse Buttons -->
                 <div class="file-banner-row">
                   <div class="file-path-banner">
-                    <span id="propFilePathText">No file loaded</span>
+                    <input type="text" id="propFilePathInput" class="prop-file-path-input" value="No file loaded" title="Dataset name / file path" />
                   </div>
                   <div class="banner-actions">
                     <button class="btn btn-sm" id="propSaveBtn1">Save</button>
@@ -381,15 +581,10 @@
                   </div>
                 </div>
 
-                <!-- Row 1: Checkbox Show & Line Pattern Dropdown -->
+                <!-- Row 1: Checkbox Show -->
                 <div class="prop-form-row align-center">
                   <div class="prop-inline-group">
                     <label class="checkbox-label"><input type="checkbox" id="propFileShow" checked /> Show</label>
-                    <select id="propFileLineStyle" class="form-select no-label-select" title="Line Pattern">
-                      <option value="solid">— — — — — —</option>
-                      <option value="dashed">- - - - - - - -</option>
-                      <option value="dotted">· · · · · · · ·</option>
-                    </select>
                   </div>
                 </div>
 
@@ -397,14 +592,16 @@
                 <div class="prop-grid-2col">
                   <!-- X(U) Column & Error Bar Radios -->
                   <div class="col-field-group">
-                    <label class="title-field-label">X(U) Column</label>
+                    <label class="title-field-label" for="propXColumn">X(U) Column</label>
                     <select id="propXColumn" class="form-select full-width">
+                      <option value="0">Numbering</option>
                       <option value="1" selected>Col 1</option>
                       <option value="2">Col 2</option>
                       <option value="3">Col 3</option>
                       <option value="4">Col 4</option>
                     </select>
                     <div class="vertical-radio-group">
+                      <label class="radio-label"><input type="radio" name="errorBarX" value="none" checked /> None</label>
                       <label class="radio-label"><input type="radio" name="errorBarX" value="plus_plus" /> Error Bar (+,+)</label>
                       <label class="radio-label"><input type="radio" name="errorBarX" value="plus_minus" /> Error Bar (+/-)</label>
                     </div>
@@ -412,32 +609,29 @@
 
                   <!-- Y(R) Column & Error Bar Radios -->
                   <div class="col-field-group">
-                    <label class="title-field-label">Y(R) Column</label>
+                    <label class="title-field-label" for="propYColumn">Y(R) Column</label>
                     <select id="propYColumn" class="form-select full-width">
+                      <option value="0">Numbering</option>
                       <option value="1">Col 1</option>
                       <option value="2" selected>Col 2</option>
                       <option value="3">Col 3</option>
                       <option value="4">Col 4</option>
                     </select>
                     <div class="vertical-radio-group">
+                      <label class="radio-label"><input type="radio" name="errorBarY" value="none" checked /> None</label>
                       <label class="radio-label"><input type="radio" name="errorBarY" value="plus_plus" /> Error Bar (+,+)</label>
                       <label class="radio-label"><input type="radio" name="errorBarY" value="plus_minus" /> Error Bar (+/-)</label>
                     </div>
                   </div>
                 </div>
 
-                <!-- Large Inset Data Preview Box (No Header) -->
-                <div class="data-preview-box" id="propDataPreview" tabindex="0">
-                  <div class="preview-data-rows" id="propPreviewRows">
-                    <div class="preview-row"><span>300.0</span><span>0.0042</span></div>
-                    <div class="preview-row"><span>300.5</span><span>0.0048</span></div>
-                    <div class="preview-row"><span>301.0</span><span>0.0055</span></div>
-                    <div class="preview-row"><span>301.5</span><span>0.0061</span></div>
-                    <div class="preview-row"><span>302.0</span><span>0.0070</span></div>
-                    <div class="preview-row"><span>302.5</span><span>0.0084</span></div>
-                    <div class="preview-row"><span>303.0</span><span>0.0099</span></div>
-                    <div class="preview-row"><span>303.5</span><span>0.0112</span></div>
-                  </div>
+                <!-- Clean Editable Data Table -->
+                <div class="data-preview-box prop-table-wrap" id="propDataPreview">
+                  <table class="prop-data-table">
+                    <thead id="propTableHead"></thead>
+                    <tbody id="propTableBody"></tbody>
+                  </table>
+                  <div class="prop-table-more" id="propTableMore" style="display: none;"></div>
                 </div>
               </div>
 
@@ -513,10 +707,10 @@
                       <option value="no_line">No Line</option>
                       <option value="solid" selected>Solid</option>
                       <option value="dash">Dash</option>
-                      <option value="dotted">dotted</option>
+                      <option value="dotted">Dotted</option>
                       <option value="dash_dot">Dash Dot</option>
-                      <option value="dash_dot_dot">dash Dot Dot</option>
-                      <option value="face">face</option>
+                      <option value="dash_dot_dot">Dash Dot Dot</option>
+                      <option value="face">Face</option>
                     </select>
                   </div>
                 </div>
@@ -524,15 +718,15 @@
                 <!-- Row 2: 3-Column Color Pickers (Marker color, Marker fill, Line) -->
                 <div class="prop-grid-3col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Marker color</label>
+                    <label class="title-field-label" for="propDotColor">Marker color</label>
                     <input type="color" id="propDotColor" value="#000000" class="color-picker-box full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Marker fill</label>
+                    <label class="title-field-label" for="propPaintColor">Marker fill</label>
                     <input type="color" id="propPaintColor" value="#ffffff" class="color-picker-box full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Line</label>
+                    <label class="title-field-label" for="propLineColor">Line</label>
                     <input type="color" id="propLineColor" value="#10b981" class="color-picker-box full-width" />
                   </div>
                 </div>
@@ -540,15 +734,15 @@
                 <!-- Row 3: 3-Column Numeric Inputs (Size, Width, Pitch) -->
                 <div class="prop-grid-3col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Size</label>
+                    <label class="title-field-label" for="propSizeInput">Size</label>
                     <input type="number" id="propSizeInput" value="3" min="1" max="20" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Width</label>
+                    <label class="title-field-label" for="propWidthInput">Width</label>
                     <input type="number" id="propWidthInput" value="0.6" min="0.1" max="20" step="0.1" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Pitch</label>
+                    <label class="title-field-label" for="propPitchInput">Pitch</label>
                     <input type="number" id="propPitchInput" value="1" min="1" max="10" class="form-input-num full-width" />
                   </div>
                 </div>
@@ -591,19 +785,25 @@
               <!-- Tab: more... -->
               <div class="tab-content" id="tab-more">
                 <div class="more-options-grid">
-                  <div class="form-group">
-                    <label><input type="checkbox" id="propSmoothing" /> Apply Data Smoothing (Savitzky-Golay)</label>
+                  <div class="prop-grid-2col">
+                    <div class="form-field-stacked">
+                      <label class="title-field-label" for="propAxisX">X Axis</label>
+                      <select id="propAxisX" class="form-select full-width">
+                        <option value="x" selected>X (Bottom)</option>
+                        <option value="u">U (Top)</option>
+                      </select>
+                    </div>
+                    <div class="form-field-stacked">
+                      <label class="title-field-label" for="propAxisY">Y Axis</label>
+                      <select id="propAxisY" class="form-select full-width">
+                        <option value="y" selected>Y (Left)</option>
+                        <option value="r">R (Right)</option>
+                      </select>
+                    </div>
                   </div>
-                  <div class="form-group">
-                    <label><input type="checkbox" id="propAutoRange" checked /> Auto-scale Plot Range</label>
-                  </div>
-                  <div class="form-group">
-                    <label>Export Format</label>
-                    <select class="form-select">
-                      <option>SVG Vector</option>
-                      <option>PNG High-Res</option>
-                      <option>CSV Raw Data</option>
-                    </select>
+                  <div class="form-field-stacked" style="margin-top: 8px;">
+                    <label class="title-field-label" for="propBarOrigin">Bar origin (vbar / hbar / face)</label>
+                    <input type="number" id="propBarOrigin" value="0" step="any" class="form-input-num full-width" />
                   </div>
                 </div>
               </div>
@@ -620,17 +820,17 @@
                 </div>
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label" for="propCurveFrom">From:</label>
+                    <label class="title-field-label" for="propCurveFrom">From</label>
                     <input type="number" id="propCurveFrom" value="0" step="any" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label" for="propCurveWidth">width</label>
+                    <label class="title-field-label" for="propCurveWidth">Width</label>
                     <input type="number" id="propCurveWidth" value="0.4" min="0.1" max="20" step="0.1" class="form-input-num full-width" />
                   </div>
                 </div>
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label" for="propCurveTo">To:</label>
+                    <label class="title-field-label" for="propCurveTo">To</label>
                     <input type="number" id="propCurveTo" value="10" step="any" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
@@ -640,11 +840,11 @@
                 </div>
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label" for="propCurveDivision">Division:</label>
+                    <label class="title-field-label" for="propCurveDivision">Division</label>
                     <input type="number" id="propCurveDivision" value="100" min="1" max="4999" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label" for="propCurveColor">color</label>
+                    <label class="title-field-label" for="propCurveColor">Color</label>
                     <input type="color" id="propCurveColor" value="#000000" class="color-picker-box full-width" />
                   </div>
                 </div>
@@ -653,21 +853,21 @@
                   <select id="propCurveLineType" class="form-select full-width">
                     <option value="solid" selected>Solid</option>
                     <option value="dash">Dashed</option>
-                    <option value="dotted">dotted</option>
+                    <option value="dotted">Dotted</option>
                     <option value="dash_dot">Dash Dot</option>
-                    <option value="dash_dot_dot">dash Dot Dot</option>
-                    <option value="face">face</option>
+                    <option value="dash_dot_dot">Dash Dot Dot</option>
+                    <option value="face">Face</option>
                   </select>
                 </div>
                 <div class="form-group" style="margin-top: 8px;">
-                  <label><input type="checkbox" id="propCurveOutrange" /> outrange data use</label>
+                  <label class="checkbox-label"><input type="checkbox" id="propCurveOutrange" /> Outrange data use</label>
                 </div>
                 <fieldset class="axis-fieldset" style="margin-top: 8px;">
-                  <legend>increment</legend>
+                  <legend>Increment</legend>
                   <div style="display: flex; gap: 12px;">
-                    <label class="checkbox-label"><input type="radio" name="propCurveIncrement" value="0" checked /> Linea</label>
-                    <label class="checkbox-label"><input type="radio" name="propCurveIncrement" value="1" /> exp</label>
-                    <label class="checkbox-label"><input type="radio" name="propCurveIncrement" value="2" /> invert</label>
+                    <label class="radio-label"><input type="radio" name="propCurveIncrement" value="0" checked /> Linear</label>
+                    <label class="radio-label"><input type="radio" name="propCurveIncrement" value="1" /> Exp</label>
+                    <label class="radio-label"><input type="radio" name="propCurveIncrement" value="2" /> Invert</label>
                   </div>
                 </fieldset>
                 <div class="form-field-stacked" style="margin-top: 8px;">
@@ -687,10 +887,10 @@
 
         <!-- Data Manager Modal -->
         <div class="modal-overlay" id="dataManagerOverlay" style="display: none;">
-          <div class="data-manager-dialog" id="dataManagerDialog">
+          <div class="data-manager-dialog" id="dataManagerDialog" role="dialog" aria-labelledby="dataManagerTitle">
             <div class="dialog-header">
-              <span class="dialog-title">Data manager</span>
-              <button class="dialog-close-btn" id="closeDataManagerBtn"><span class="icon icon-x"></span></button>
+              <span class="dialog-title" id="dataManagerTitle">Data manager</span>
+              <button type="button" class="dialog-close-btn" id="closeDataManagerBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
             </div>
             <div class="data-manager-body">
               <!-- Left Side: Inset Border List Box -->
@@ -717,11 +917,11 @@
 
         <!-- Axis Dialog Modal -->
         <div class="modal-overlay" id="axisDialogOverlay" style="display: none;">
-          <div class="axis-dialog" id="axisDialog">
+          <div class="axis-dialog" id="axisDialog" role="dialog" aria-labelledby="axisDialogTitle">
             <div class="dialog-header">
               <span class="dialog-title" id="axisDialogTitle">X-axis</span>
               <div class="header-btns">
-                <button class="dialog-close-btn" id="closeAxisDialogBtn" title="Close"><span class="icon icon-x"></span></button>
+                <button type="button" class="dialog-close-btn" id="closeAxisDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
               </div>
             </div>
             <div class="dialog-tabs">
@@ -734,25 +934,28 @@
               <div class="tab-content active" id="tab-axis-scale">
                 <div class="axis-scale-top-row">
                   <label class="checkbox-label"><input type="checkbox" id="axisDraw" checked /> Draw</label>
-                  <label class="checkbox-label"><input type="checkbox" id="axisAutoStep" checked /> Auto step</label>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <label class="checkbox-label"><input type="checkbox" id="axisAutoStep" checked /> Auto step</label>
+                    <button type="button" class="btn btn-secondary" id="axisAutoRangeBtn" title="Auto-fit From/To range from data" style="height: 22px; padding: 0 8px; font-size: 11px;">Auto</button>
+                  </div>
                 </div>
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label">From:</label>
+                    <label class="title-field-label" for="axisFrom">From:</label>
                     <input type="number" id="axisFrom" value="0" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Increment:</label>
+                    <label class="title-field-label" for="axisIncrement">Increment:</label>
                     <input type="number" id="axisIncrement" value="20" class="form-input-num full-width" />
                   </div>
                 </div>
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label">To:</label>
+                    <label class="title-field-label" for="axisTo">To:</label>
                     <input type="number" id="axisTo" value="100" class="form-input-num full-width" />
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Division:</label>
+                    <label class="title-field-label" for="axisDivision">Division:</label>
                     <input type="number" id="axisDivision" value="5" min="1" max="20" class="form-input-num full-width" />
                   </div>
                 </div>
@@ -781,35 +984,37 @@
                   <div class="axis-tick-row">
                     <label class="checkbox-label"><input type="checkbox" id="axisMajorIn" checked /> in</label>
                     <label class="checkbox-label"><input type="checkbox" id="axisMajorOut" /> out</label>
-                    <label class="title-field-label" style="margin-left: 8px;">Color</label>
+                    <label class="title-field-label" for="axisMajorColor" style="margin-left: 8px;">Color</label>
                     <input type="color" id="axisMajorColor" value="#000000" class="color-picker-box" />
-                    <label class="title-field-label">width</label>
+                    <label class="title-field-label" for="axisMajorWidth">Width</label>
                     <input type="number" id="axisMajorWidth" value="0.4" step="0.1" class="form-input-num width-sm" />
                   </div>
                   <div class="axis-tick-row">
-                    <select id="axisMajorStyle" class="form-select width-md">
+                    <select id="axisMajorStyle" class="form-select width-md" aria-label="Major tick line style">
                       <option value="solid">Solid</option>
                       <option value="dashed" selected>Dashed</option>
                       <option value="dotted">Dotted</option>
                     </select>
-                    <label class="title-field-label">Pitch</label>
+                    <label class="title-field-label" for="axisMajorPitch">Pitch</label>
                     <input type="number" id="axisMajorPitch" value="3" class="form-input-num width-sm" />
-                    <label class="title-field-label">length</label>
+                    <label class="title-field-label" for="axisMajorLength">Length</label>
                     <input type="number" id="axisMajorLength" value="3" class="form-input-num width-sm" />
                   </div>
                   <div class="axis-tick-row">
                     <label class="checkbox-label"><input type="checkbox" id="axisDrawLimitation" /> draw limitation</label>
                   </div>
                   <div class="axis-tick-row">
-                    <span class="title-field-label">draw range(%)</span>
-                    <input type="number" id="axisRangeMin" value="0" class="form-input-num width-sm" /> -
-                    <input type="number" id="axisRangeMax" value="100" class="form-input-num width-sm" />
+                    <label class="title-field-label" for="axisRangeMin">Draw range (%)</label>
+                    <input type="number" id="axisRangeMin" value="0" class="form-input-num width-sm" aria-label="Draw range minimum (%)" /> -
+                    <input type="number" id="axisRangeMax" value="100" class="form-input-num width-sm" aria-label="Draw range maximum (%)" />
                   </div>
                   <div class="axis-tick-row align-center">
-                    <span class="title-field-label">crossing point</span>
+                    <label class="title-field-label" for="axisCrossingPoint">Crossing point</label>
                     <select id="axisCrossingPoint" class="form-select width-md">
-                      <option value="auto" selected>Auto</option>
-                      <option value="zero">Zero</option>
+                      <option value="auto" selected>Auto (Zero)</option>
+                      <option value="0">0% (Start)</option>
+                      <option value="5000">50% (Center)</option>
+                      <option value="10000">100% (End)</option>
                     </select>
                   </div>
                 </fieldset>
@@ -819,20 +1024,20 @@
                   <div class="axis-tick-row">
                     <label class="checkbox-label"><input type="checkbox" id="axisMinorIn" checked /> in</label>
                     <label class="checkbox-label"><input type="checkbox" id="axisMinorOut" /> out</label>
-                    <label class="title-field-label" style="margin-left: 8px;">Color</label>
+                    <label class="title-field-label" for="axisMinorColor" style="margin-left: 8px;">Color</label>
                     <input type="color" id="axisMinorColor" value="#000000" class="color-picker-box" />
-                    <label class="title-field-label">width</label>
+                    <label class="title-field-label" for="axisMinorWidth">Width</label>
                     <input type="number" id="axisMinorWidth" value="0.4" step="0.1" class="form-input-num width-sm" />
                   </div>
                   <div class="axis-tick-row">
-                    <select id="axisMinorStyle" class="form-select width-md">
+                    <select id="axisMinorStyle" class="form-select width-md" aria-label="Minor tick line style">
                       <option value="dotted" selected>Dotted</option>
                       <option value="solid">Solid</option>
                       <option value="dashed">Dashed</option>
                     </select>
-                    <label class="title-field-label">Pitch</label>
+                    <label class="title-field-label" for="axisMinorPitch">Pitch</label>
                     <input type="number" id="axisMinorPitch" value="3" class="form-input-num width-sm" />
-                    <label class="title-field-label">length</label>
+                    <label class="title-field-label" for="axisMinorLength">Length</label>
                     <input type="number" id="axisMinorLength" value="1.5" step="0.5" class="form-input-num width-sm" />
                   </div>
                 </fieldset>
@@ -843,7 +1048,7 @@
                 <div class="axis-label-grid-2col">
                   <div class="axis-label-col">
                     <label class="checkbox-label"><input type="checkbox" id="axisDrawLabels" checked /> draw labels</label>
-                    <label class="checkbox-label"><input type="checkbox" id="axisZeroDraw" checked /> 0.0 draw</label>
+                    <label class="checkbox-label"><input type="checkbox" id="axisZeroDraw" checked /> 0.0 draw 0</label>
                     <label class="checkbox-label"><input type="checkbox" id="axisDrawExponent" checked /> draw exponent</label>
                   </div>
                   <div class="axis-label-col">
@@ -855,7 +1060,7 @@
 
                 <div class="prop-grid-2col" style="margin-top: 8px;">
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Font</label>
+                    <label class="title-field-label" for="axisFontFamily">Font</label>
                     <select id="axisFontFamily" class="form-select full-width">
                       <option value="Times New Roman" selected>Times New Roman</option>
                       <option value="Segoe UI, sans-serif">Segoe UI</option>
@@ -865,14 +1070,14 @@
                     </select>
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Color</label>
+                    <label class="title-field-label" for="axisLabelColor">Color</label>
                     <input type="color" id="axisLabelColor" value="#000000" class="color-picker-box full-width" />
                   </div>
                 </div>
 
                 <div class="prop-grid-2col">
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Style</label>
+                    <label class="title-field-label" for="axisFontStyle">Style</label>
                     <select id="axisFontStyle" class="form-select full-width">
                       <option value="regular" selected>Regular</option>
                       <option value="bold">Bold</option>
@@ -880,7 +1085,7 @@
                     </select>
                   </div>
                   <div class="form-field-stacked">
-                    <label class="title-field-label">Size</label>
+                    <label class="title-field-label" for="axisFontSize">Size</label>
                     <div class="custom-combobox full-width">
                       <input type="number" id="axisFontSize" class="custom-combobox-input" value="24" min="1" max="144" />
                       <select class="custom-combobox-select" tabindex="-1" aria-label="Select axis font size">
@@ -906,23 +1111,23 @@
 
                 <div class="axis-tick-row" style="margin-top: 6px;">
                   <span class="title-field-label">Shift</span>
-                  <span class="title-field-label" style="margin-left: 12px;">right</span>
+                  <label class="title-field-label" for="axisShiftRight" style="margin-left: 12px;">Right</label>
                   <input type="number" id="axisShiftRight" value="0" class="form-input-num width-sm" />
-                  <span class="title-field-label">down</span>
+                  <label class="title-field-label" for="axisShiftDown">Down</label>
                   <input type="number" id="axisShiftDown" value="1" class="form-input-num width-sm" />
                 </div>
                 <div class="axis-tick-row">
-                  <span class="title-field-label">label</span>
+                  <label class="title-field-label" for="axisLabel1" title="First labeled tick index">Start</label>
                   <input type="number" id="axisLabel1" value="1" class="form-input-num width-sm" />
-                  <span class="title-field-label">label</span>
+                  <label class="title-field-label" for="axisLabel2" title="Number of labels (-1 = all)">Count</label>
                   <input type="number" id="axisLabel2" value="-1" class="form-input-num width-sm" />
-                  <span class="title-field-label">interval</span>
+                  <label class="title-field-label" for="axisInterval">Interval</label>
                   <input type="number" id="axisInterval" value="1" class="form-input-num width-sm" />
                 </div>
                 <div class="axis-tick-row">
-                  <span class="title-field-label">figures</span>
+                  <label class="title-field-label" for="axisFigures" title="Integer digits before scientific notation">Int digits</label>
                   <input type="number" id="axisFigures" value="5" class="form-input-num width-sm" />
-                  <span class="title-field-label">decimals</span>
+                  <label class="title-field-label" for="axisDecimals">Decimals</label>
                   <input type="number" id="axisDecimals" value="5" class="form-input-num width-sm" />
                 </div>
               </div>
@@ -939,11 +1144,11 @@
 
     <!-- Graph Property / Frame Modal Overlay -->
     <div class="modal-overlay" id="frameOverlay" style="display: none;">
-      <div class="frame-dialog" id="frameDialog">
+      <div class="frame-dialog" id="frameDialog" role="dialog" aria-labelledby="frameDialogTitle">
         <div class="dialog-header">
-          <span class="dialog-title">Graph Property</span>
+          <span class="dialog-title" id="frameDialogTitle">Graph Property</span>
           <div class="header-btns">
-            <button class="dialog-close-btn" id="closeFrameDialogBtn" title="Close"><span class="icon icon-x"></span></button>
+            <button type="button" class="dialog-close-btn" id="closeFrameDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
           </div>
         </div>
         <div class="dialog-tabs">
@@ -976,15 +1181,15 @@
             <!-- line width, line color, back sharing 3 equal columns -->
             <div class="prop-grid-3col" style="margin-top: 10px;">
               <div class="form-field-stacked" style="align-items: center; text-align: center;">
-                <label class="title-field-label">line width</label>
+                <label class="title-field-label" for="frameLineWidth">Line width</label>
                 <input type="number" id="frameLineWidth" value="0.4" step="0.1" min="0.1" class="form-input-num full-width" style="text-align: center;" />
               </div>
               <div class="form-field-stacked" style="align-items: center; text-align: center;">
-                <label class="title-field-label">line color</label>
+                <label class="title-field-label" for="frameLineColor">Line color</label>
                 <input type="color" id="frameLineColor" value="#000000" class="color-picker-box full-width" />
               </div>
               <div class="form-field-stacked" style="align-items: center; text-align: center;">
-                <label class="title-field-label">back</label>
+                <label class="title-field-label" for="frameBgColor">Background</label>
                 <input type="color" id="frameBgColor" value="#ffffff" class="color-picker-box full-width" />
               </div>
             </div>
@@ -1063,9 +1268,14 @@
                 </select>
               </div>
               <div class="form-field-stacked" style="align-items: center; text-align: center;">
-                <label class="title-field-label">Color</label>
+                <label class="title-field-label" for="frameTitleColor">Color</label>
                 <input type="color" id="frameTitleColor" value="#000000" class="color-picker-box full-width" />
               </div>
+            </div>
+
+            <div class="prop-form-row" style="margin-top: 10px;">
+              <label class="title-field-label" for="frameZoomInput">Zoom (%):</label>
+              <input type="number" id="frameZoomInput" value="100" min="10" max="500" step="5" class="form-input-num" style="width: 80px;" />
             </div>
           </div>
 
@@ -1137,10 +1347,10 @@
 
     <!-- Title / Text Editor Modal Overlay -->
     <div class="modal-overlay" id="titleOverlay" style="display: none;">
-      <div class="dialog-window title-dialog" id="titleDialog">
+      <div class="dialog-window title-dialog" id="titleDialog" role="dialog" aria-labelledby="titleDialogTitle">
         <div class="dialog-header">
-          <div class="dialog-title">Title</div>
-          <button class="dialog-close-btn" id="closeTitleDialogBtn"><span class="icon icon-x"></span></button>
+          <div class="dialog-title" id="titleDialogTitle">Title</div>
+          <button type="button" class="dialog-close-btn" id="closeTitleDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-body title-dialog-body">
           <div class="title-form-row">
@@ -1165,14 +1375,14 @@
               </div>
 
               <div class="title-inline-group" style="margin-top: 4px;">
-                <span>x</span>
+                <label for="titlePosX">x</label>
                 <input type="number" id="titlePosX" class="form-input-num" style="flex: 1; min-width: 0;" value="0" />
-                <span>y</span>
+                <label for="titlePosY">y</label>
                 <input type="number" id="titlePosY" class="form-input-num" style="flex: 1; min-width: 0;" value="0" />
               </div>
 
               <fieldset class="title-alignment-fieldset" style="margin-top: 6px;">
-                <legend>alignment</legend>
+                <legend>Alignment</legend>
                 <div class="radio-group-inline">
                   <label class="radio-label"><input type="radio" name="titleAlign" value="left" checked /> left</label>
                   <label class="radio-label"><input type="radio" name="titleAlign" value="right" /> right</label>
@@ -1186,7 +1396,7 @@
             <div class="title-col-right">
               <div class="title-font-grid">
                 <div class="form-field-stacked">
-                  <label class="title-field-label">Size</label>
+                  <label class="title-field-label" for="titleSize">Size</label>
                   <div class="custom-combobox width-sm">
                     <input type="number" id="titleSize" class="custom-combobox-input" value="16" min="1" max="144" />
                     <select class="custom-combobox-select" tabindex="-1" aria-label="Select text size">
@@ -1209,7 +1419,7 @@
                   </div>
                 </div>
                 <div class="form-field-stacked">
-                  <label class="title-field-label">Font</label>
+                  <label class="title-field-label" for="titleFont">Font</label>
                   <select id="titleFont" class="form-select width-md">
                     <option value="Times New Roman" selected>Times New Roman</option>
                     <option value="Cambria">Cambria</option>
@@ -1218,7 +1428,7 @@
                   </select>
                 </div>
                 <div class="form-field-stacked">
-                  <label class="title-field-label">Option font</label>
+                  <label class="title-field-label" for="titleOptionFont">Option font</label>
                   <select id="titleOptionFont" class="form-select width-md">
                     <option value="Symbol">Symbol</option>
                     <option value="Arphic PRound-Gothic Medium JIS" selected>Arphic PRound-Gothic Medium JIS</option>
@@ -1228,7 +1438,7 @@
 
               <div class="title-font-grid" style="margin-top: 6px;">
                 <div class="form-field-stacked">
-                  <label class="title-field-label">Style</label>
+                  <label class="title-field-label" for="titleStyle">Style</label>
                   <select id="titleStyle" class="form-select" style="flex: 1; min-width: 0;">
                     <option value="Regular" selected>Regular</option>
                     <option value="Bold">Bold</option>
@@ -1237,7 +1447,7 @@
                   </select>
                 </div>
                 <div class="form-field-stacked">
-                  <label class="title-field-label">Color</label>
+                  <label class="title-field-label" for="titleColor">Color</label>
                   <input type="color" id="titleColor" value="#000000" class="color-picker-box full-width" />
                 </div>
               </div>
@@ -1246,17 +1456,17 @@
                 <button class="btn btn-secondary" id="titlePutBtn">Put</button>
                 <button class="btn btn-secondary title-symbol-btn-span" id="titleSymbolBtn">Insert Symbol</button>
                 <button class="btn btn-secondary" id="titleDeleteBtn">Delete</button>
-                <button class="btn btn-secondary" id="titleCancelBtn">Cancel</button>
                 <button class="btn btn-primary" id="titleOkBtn">OK</button>
+                <button class="btn btn-secondary" id="titleCancelBtn">Cancel</button>
               </div>
             </div>
           </div>
         </div>
       </div>
-      <div class="title-symbol-panel" id="titleSymbolPanel" style="display: none;">
+      <div class="title-symbol-panel" id="titleSymbolPanel" style="display: none;" role="dialog" aria-labelledby="titleSymbolTitle">
         <div class="title-symbol-panel-header dialog-header" style="cursor: default;">
-          <span class="dialog-title">Symbols</span>
-          <button class="dialog-close-btn" id="titleSymbolCloseBtn" title="Collapse">
+          <span class="dialog-title" id="titleSymbolTitle">Symbols</span>
+          <button type="button" class="dialog-close-btn" id="titleSymbolCloseBtn" title="Collapse" aria-label="Collapse">
             <span class="icon icon-chevron-left" style="width:16px;height:16px;display:inline-block"></span>
           </button>
         </div>
@@ -1264,7 +1474,7 @@
           <select id="titleSymbolCategory" class="form-select full-width">
             <option value="all">All Categories</option>
           </select>
-          <input type="text" id="titleSymbolSearch" class="title-symbol-search" style="margin: 0;" placeholder="Search by name..." />
+          <input type="text" id="titleSymbolSearch" data-no-enter-submit class="title-symbol-search" style="margin: 0;" placeholder="Search by name..." />
         </div>
         <div class="title-symbol-grid" id="titleSymbolGrid"></div>
       </div>
@@ -1272,76 +1482,76 @@
 
     <!-- Arrow / Line Annotation Modal Overlay -->
     <div class="modal-overlay" id="arrowOverlay" style="display: none;">
-      <div class="dialog-window arrow-dialog" id="arrowDialog" style="width: 440px;">
+      <div class="dialog-window arrow-dialog" id="arrowDialog" role="dialog" aria-labelledby="arrowDialogTitle">
         <div class="dialog-header">
-          <div class="dialog-title">Arrow</div>
-          <button class="dialog-close-btn" id="closeArrowDialogBtn"><span class="icon icon-x"></span></button>
+          <div class="dialog-title" id="arrowDialogTitle">Arrow</div>
+          <button type="button" class="dialog-close-btn" id="closeArrowDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-body arrow-dialog-body" style="padding: 12px;">
           <div class="arrow-form-row" style="display: flex; gap: 8px; align-items: flex-end;">
             <div class="form-field-stacked">
-              <label class="title-field-label">arrowhead</label>
+              <label class="title-field-label" for="arrowheadInput">Arrowhead</label>
               <input type="number" id="arrowheadInput" value="0.5" step="0.1" class="form-input-num width-sm" />
             </div>
             <div class="form-field-stacked">
-              <label class="title-field-label">width</label>
+              <label class="title-field-label" for="arrowWidthInput">Width</label>
               <input type="number" id="arrowWidthInput" value="0.4" step="0.1" class="form-input-num width-sm" />
             </div>
             <div class="form-field-stacked">
-              <label class="title-field-label">Color</label>
+              <label class="title-field-label" for="arrowColorInput">Color</label>
               <input type="color" id="arrowColorInput" value="#000000" class="color-picker-box" />
             </div>
             <div class="form-field-stacked">
-              <label class="title-field-label">Line type</label>
+              <label class="title-field-label" for="arrowLineTypeSelect">Line type</label>
               <select id="arrowLineTypeSelect" class="form-select width-md">
                 <option value="solid" selected>Solid</option>
                 <option value="dash">Dash</option>
-                <option value="dotted">dotted</option>
+                <option value="dotted">Dotted</option>
                 <option value="dash_dot">Dash Dot</option>
-                <option value="dash_dot_dot">dash Dot Dot</option>
+                <option value="dash_dot_dot">Dash Dot Dot</option>
               </select>
             </div>
             <div class="form-field-stacked">
-              <label class="title-field-label">Pitch</label>
+              <label class="title-field-label" for="arrowPitchInput">Pitch</label>
               <input type="number" id="arrowPitchInput" value="3" class="form-input-num width-sm" />
             </div>
           </div>
 
-          <div class="arrow-xy-grid" style="margin-top: 10px;">
+          <div class="arrow-xy-grid" style="margin-top: 2px;">
             <div style="display: flex; gap: 12px; margin-left: 54px; margin-bottom: 2px; font-weight: bold; font-size: 11px;">
               <span>X</span>
               <span style="margin-left: 28px;">Y</span>
             </div>
             <div class="arrow-xy-row" style="display: flex; align-items: center; gap: 8px;">
-              <span class="title-field-label" style="width: 42px;">Start</span>
-              <input type="number" id="arrowXStartInput" value="18" class="form-input-num width-sm" />
-              <input type="number" id="arrowYStartInput" value="92" class="form-input-num width-sm" />
+              <label class="title-field-label" for="arrowXStartInput" style="width: 42px;">Start</label>
+              <input type="number" id="arrowXStartInput" value="18" class="form-input-num width-sm" aria-label="Start X" />
+              <input type="number" id="arrowYStartInput" value="92" class="form-input-num width-sm" aria-label="Start Y" />
             </div>
             <div class="arrow-xy-row" style="display: flex; align-items: center; gap: 8px; margin-top: 4px;">
-              <span class="title-field-label" style="width: 42px;">End</span>
-              <input type="number" id="arrowXEndInput" value="18" class="form-input-num width-sm" />
-              <input type="number" id="arrowYEndInput" value="20" class="form-input-num width-sm" />
+              <label class="title-field-label" for="arrowXEndInput" style="width: 42px;">End</label>
+              <input type="number" id="arrowXEndInput" value="18" class="form-input-num width-sm" aria-label="End X" />
+              <input type="number" id="arrowYEndInput" value="20" class="form-input-num width-sm" aria-label="End Y" />
             </div>
           </div>
 
-          <div class="arrow-units-row" style="margin-top: 10px; display: flex; gap: 12px;">
+          <div class="arrow-units-row" style="display: flex; gap: 12px;">
             <fieldset class="axis-fieldset" style="flex: 1; margin: 0; padding: 6px;">
-              <legend style="font-size: 11px;">unit of X position</legend>
+              <legend style="font-size: 11px;">Unit of X position</legend>
               <label class="radio-label"><input type="radio" name="arrowUnitX" value="mm" checked /> mm</label>
-              <label class="radio-label"><input type="radio" name="arrowUnitX" value="xa" /> X-a:</label>
+              <label class="radio-label"><input type="radio" name="arrowUnitX" value="xa" /> X-a</label>
               <label class="radio-label"><input type="radio" name="arrowUnitX" value="ua" /> U-a</label>
             </fieldset>
 
             <fieldset class="axis-fieldset" style="flex: 1; margin: 0; padding: 6px;">
-              <legend style="font-size: 11px;">unit of Y position</legend>
+              <legend style="font-size: 11px;">Unit of Y position</legend>
               <label class="radio-label"><input type="radio" name="arrowUnitY" value="mm" checked /> mm</label>
-              <label class="radio-label"><input type="radio" name="arrowUnitY" value="ya" /> Y-a:</label>
+              <label class="radio-label"><input type="radio" name="arrowUnitY" value="ya" /> Y-a</label>
               <label class="radio-label"><input type="radio" name="arrowUnitY" value="ra" /> R-a</label>
             </fieldset>
           </div>
 
-          <div class="arrow-shape-row" style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
-            <label class="title-field-label">shape</label>
+          <div class="arrow-shape-row" style="display: flex; align-items: center; gap: 8px;">
+            <label class="title-field-label" for="arrowShapeSelect">Shape</label>
             <select id="arrowShapeSelect" class="form-select width-md">
               <option value="line" data-symbol="arrow">Line</option>
               <option value="arrow_end" selected data-symbol="arrow">Right Arrow</option>
@@ -1349,28 +1559,29 @@
               <option value="arrow_both" data-symbol="arrow">Double Arrow</option>
               <option value="measure_line" data-symbol="arrow">Measure Line</option>
             </select>
-            <label class="title-field-label">spread</label>
+            <label class="title-field-label" for="arrowSpreadInput">Spread</label>
             <input type="number" id="arrowSpreadInput" value="30" min="1" max="180" class="form-input-num width-sm" />
-            <label class="title-field-label">shut</label>
+            <label class="title-field-label" for="arrowShutInput">Shut</label>
             <input type="number" id="arrowShutInput" value="100" min="0" max="100" class="form-input-num width-sm" />
           </div>
-
-          <div class="arrow-button-row" style="margin-top: 14px; display: flex; justify-content: flex-end; gap: 4px;">
-            <button class="btn btn-secondary" id="arrowDrawBtn">Draw</button>
-            <button class="btn btn-secondary" id="arrowSaveBtn">Save</button>
-            <button class="btn btn-primary" id="arrowOkBtn">OK</button>
-            <button class="btn btn-secondary" id="arrowDeleteBtn">Delete</button>
-            <button class="btn btn-secondary" id="arrowCancelBtn">Cancel</button>
+        </div>
+        <div class="dialog-footer arrow-button-row">
+          <div class="dialog-footer-left">
+            <button class="btn btn-secondary btn-sm" id="arrowDrawBtn">Draw</button>
+            <button class="btn btn-secondary btn-sm" id="arrowSaveBtn">Save</button>
+            <button class="btn btn-secondary btn-sm" id="arrowDeleteBtn">Delete</button>
           </div>
+          <button class="btn btn-primary btn-sm" id="arrowOkBtn">OK</button>
+          <button class="btn btn-secondary btn-sm" id="arrowCancelBtn">Cancel</button>
         </div>
       </div>
     </div>
     <!-- Rectangle / Box Annotation Modal Overlay -->
     <div class="modal-overlay" id="rectangleOverlay" style="display: none;">
-      <div class="dialog-window rectangle-dialog" id="rectangleDialog">
+      <div class="dialog-window rectangle-dialog" id="rectangleDialog" role="dialog" aria-labelledby="rectangleDialogTitle">
         <div class="dialog-header">
-          <div class="dialog-title">Rectangle</div>
-          <button class="dialog-close-btn" id="closeRectangleDialogBtn" title="Close"><span class="icon icon-x"></span></button>
+          <div class="dialog-title" id="rectangleDialogTitle">Rectangle</div>
+          <button type="button" class="dialog-close-btn" id="closeRectangleDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-body rect-dialog-body">
           <!-- Table Coordinates Box -->
@@ -1380,13 +1591,13 @@
               <div class="rect-coord-header">X</div>
               <div class="rect-coord-header">Y</div>
 
-              <span class="rect-field-label">Start</span>
-              <input type="number" id="rectStartX" value="70" step="0.5" class="form-input-num" />
-              <input type="number" id="rectStartY" value="50" step="0.5" class="form-input-num" />
+              <label class="rect-field-label" for="rectStartX">Start</label>
+              <input type="number" id="rectStartX" value="70" step="0.5" class="form-input-num" aria-label="Start X" />
+              <input type="number" id="rectStartY" value="50" step="0.5" class="form-input-num" aria-label="Start Y" />
 
-              <span class="rect-field-label">End</span>
-              <input type="number" id="rectEndX" value="90" step="0.5" class="form-input-num" />
-              <input type="number" id="rectEndY" value="20.5" step="0.5" class="form-input-num" />
+              <label class="rect-field-label" for="rectEndX">End</label>
+              <input type="number" id="rectEndX" value="90" step="0.5" class="form-input-num" aria-label="End X" />
+              <input type="number" id="rectEndY" value="20.5" step="0.5" class="form-input-num" aria-label="End Y" />
             </div>
           </div>
 
@@ -1394,31 +1605,31 @@
           <div class="rect-props-grid">
             <div class="rect-prop-row">
               <div class="rect-field-group">
-                <span class="rect-field-label width-label">face</span>
+                <label class="rect-field-label width-label" for="rectFaceColor">Face</label>
                 <input type="color" id="rectFaceColor" value="#ffffff" class="color-picker-box" />
               </div>
               <div class="rect-field-group">
-                <span class="rect-field-label width-label">Shade</span>
+                <label class="rect-field-label width-label" for="rectShade">Shade len</label>
                 <input type="number" id="rectShade" value="0" step="1" class="form-input-num text-right" />
               </div>
             </div>
 
             <div class="rect-prop-row">
               <div class="rect-field-group">
-                <span class="rect-field-label width-label">Shade</span>
+                <label class="rect-field-label width-label" for="rectShadeColor">Shade color</label>
                 <input type="color" id="rectShadeColor" value="#000000" class="color-picker-box" />
               </div>
               <div class="rect-field-group">
-                <span class="rect-field-label width-label">thickness</span>
+                <label class="rect-field-label width-label" for="rectThickness">Thickness</label>
                 <input type="number" id="rectThickness" value="0.4" step="0.1" class="form-input-num text-right" />
               </div>
             </div>
 
             <div class="rect-prop-row span-2">
               <div class="rect-field-group">
-                <span class="rect-field-label width-label">round(mm</span>
-                <input type="number" id="rectRoundX" value="0" step="1" class="form-input-num text-right" style="width: 54px;" />
-                <input type="number" id="rectRoundY" value="0" step="1" class="form-input-num text-right" style="width: 54px; margin-left: 4px;" />
+                <label class="rect-field-label width-label" for="rectRoundX">Round (mm)</label>
+                <input type="number" id="rectRoundX" value="0" step="1" class="form-input-num text-right" style="width: 54px;" aria-label="Round X (mm)" />
+                <input type="number" id="rectRoundY" value="0" step="1" class="form-input-num text-right" style="width: 54px; margin-left: 4px;" aria-label="Round Y (mm)" />
               </div>
             </div>
           </div>
@@ -1441,36 +1652,38 @@
 
     <!-- Constant Modal Overlay -->
     <div class="modal-overlay" id="constantOverlay" style="display: none;">
-      <div class="dialog-window constant-dialog" id="constantDialog" style="width: 320px;">
+      <div class="dialog-window constant-dialog" id="constantDialog" style="width: 320px;" role="dialog" aria-labelledby="constantDialogTitle">
         <div class="dialog-header">
-          <div class="dialog-title">Constant (a..i)</div>
-          <button class="dialog-close-btn" id="closeConstantDialogBtn"><span class="icon icon-x"></span></button>
+          <div class="dialog-title" id="constantDialogTitle">Constant (a..i)</div>
+          <button type="button" class="dialog-close-btn" id="closeConstantDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
-        <div class="dialog-body constant-dialog-body" style="padding: 16px;">
+        <div class="dialog-body constant-dialog-body">
           <div id="constantInputs" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;"></div>
-          <div class="constant-actions" style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px;">
+        </div>
+        <div class="dialog-footer constant-actions">
+          <div class="dialog-footer-left">
             <button class="btn btn-secondary btn-sm" id="constantCopyBtn">Copy</button>
             <button class="btn btn-secondary btn-sm" id="constantPasteBtn">Paste</button>
-            <button class="btn btn-secondary btn-sm" id="constantCancelBtn">Cancel</button>
-            <button class="btn btn-primary btn-sm" id="constantOkBtn">OK</button>
           </div>
+          <button class="btn btn-primary btn-sm" id="constantOkBtn">OK</button>
+          <button class="btn btn-secondary btn-sm" id="constantCancelBtn">Cancel</button>
         </div>
       </div>
     </div>
 
     <!-- Analyze Modal Overlay -->
     <div class="modal-overlay" id="analyzeOverlay" style="display: none;">
-      <div class="dialog-window analyze-dialog" id="analyzeDialog" style="width: 460px;">
+      <div class="dialog-window analyze-dialog" id="analyzeDialog" style="width: 460px;" role="dialog" aria-labelledby="analyzeDialogTitle">
         <div class="dialog-header">
-          <div class="dialog-title">Analyze</div>
-          <button class="dialog-close-btn" id="closeAnalyzeDialogBtn"><span class="icon icon-x"></span></button>
+          <div class="dialog-title" id="analyzeDialogTitle">Analyze</div>
+          <button type="button" class="dialog-close-btn" id="closeAnalyzeDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
-        <div class="dialog-body analyze-dialog-body" style="padding: 16px;">
-          <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-            <label class="title-field-label" style="flex: 0 0 auto;">Dataset:</label>
-            <select id="analyzeDataset" class="form-input-text" style="flex: 1;"></select>
+        <div class="dialog-body analyze-dialog-body">
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <label class="title-field-label" for="analyzeDataset" style="flex: 0 0 auto;">Dataset:</label>
+            <select id="analyzeDataset" class="form-select" style="flex: 1;"></select>
           </div>
-          <div class="tab-bar" id="analyzeTabBar" style="display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap;">
+          <div class="tab-bar" id="analyzeTabBar" style="display: flex; gap: 4px; flex-wrap: wrap;">
             <button class="btn btn-sm tab-btn" data-atab="fit">Fit</button>
             <button class="btn btn-sm tab-btn" data-atab="general">General</button>
             <button class="btn btn-sm tab-btn" data-atab="spline">Spline</button>
@@ -1479,9 +1692,9 @@
             <button class="btn btn-sm tab-btn" data-atab="result">Result</button>
           </div>
           <div class="analyze-tab-panel" data-apanel="fit">
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">Model:</label>
-              <select id="analyzeFitModel" class="form-input-text" style="flex: 1;">
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzeFitModel">Model:</label>
+              <select id="analyzeFitModel" class="form-select" style="flex: 1;">
                 <option value="linear">Linear (a*x+b)</option>
                 <option value="poly">Polynomial</option>
                 <option value="exp">Exponential (ln y=a+bx)</option>
@@ -1489,20 +1702,20 @@
                 <option value="power">Power (ln y=a+b ln x)</option>
               </select>
             </div>
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">Degree:</label>
-              <input type="number" id="analyzePolyDegree" value="1" min="1" max="6" class="form-input-num" style="width: 80px;" />
-              <label class="title-field-label">Division:</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzePolyDegree">Degree:</label>
+              <input type="number" id="analyzePolyDegree" value="1" min="0" max="9" class="form-input-num" style="width: 80px;" />
+              <label class="title-field-label" for="analyzeFitDivision">Division:</label>
               <input type="number" id="analyzeFitDivision" value="101" min="2" max="2000" class="form-input-num" style="width: 80px;" />
             </div>
           </div>
           <div class="analyze-tab-panel" data-apanel="general" style="display: none;">
             <div style="margin-bottom: 8px;">
-              <label class="title-field-label">Function f(x) — use a..i as parameters:</label>
+              <label class="title-field-label" for="analyzeUserExpr">Function f(x) — use a..i as parameters:</label>
               <input type="text" id="analyzeUserExpr" value="a*exp(b*x)" class="form-input-text full-width" />
             </div>
             <div style="margin-bottom: 8px;">
-              <label class="title-field-label">Derivatives df/da, df/db, ... (optional, one per line):</label>
+              <label class="title-field-label" for="analyzeUserDerivs">Derivatives df/da, df/db, ... (optional, one per line):</label>
               <textarea id="analyzeUserDerivs" class="form-input-text full-width" rows="2">exp(b*x)
 a*x*exp(b*x)</textarea>
             </div>
@@ -1511,28 +1724,29 @@ a*x*exp(b*x)</textarea>
             </div>
           </div>
           <div class="analyze-tab-panel" data-apanel="spline" style="display: none;">
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">Mode:</label>
-              <select id="analyzeSplineMode" class="form-input-text" style="flex: 1;">
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzeSplineMode">Mode:</label>
+              <select id="analyzeSplineMode" class="form-select" style="flex: 1;">
                 <option value="cubic">Cubic Spline</option>
                 <option value="parametric">Parametric Spline</option>
                 <option value="parametric_closed">Parametric Spline (Closed)</option>
               </select>
             </div>
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">Division:</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzeSplineDivision">Division:</label>
               <input type="number" id="analyzeSplineDivision" value="101" min="2" max="5000" class="form-input-num" style="width: 80px;" />
             </div>
           </div>
           <div class="analyze-tab-panel" data-apanel="special" style="display: none;">
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">Method:</label>
-              <select id="analyzeSpecialKind" class="form-input-text" style="flex: 1;">
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzeSpecialKind">Method:</label>
+              <select id="analyzeSpecialKind" class="form-select" style="flex: 1;">
                 <option value="gauss">Gaussian fitting</option>
                 <option value="lorentz">Lorentzian fitting</option>
                 <option value="peak">Peak Detect</option>
                 <option value="smooth">Smooth (FFT low-pass)</option>
                 <option value="fft">FFT magnitude</option>
+                <option value="ifft">IFFT (inverse FFT)</option>
                 <option value="max">GetMax</option>
                 <option value="min">GetMin</option>
               </select>
@@ -1544,54 +1758,56 @@ a*x*exp(b*x)</textarea>
               </div>
               <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
                 <label class="checkbox-label"><input type="checkbox" id="analyzeFitOffset" checked /> Fit offset</label>
-                <label class="title-field-label">Offset:</label>
+                <label class="title-field-label" for="analyzeOffset">Offset:</label>
                 <input type="number" id="analyzeOffset" value="0" step="any" class="form-input-num" style="width: 90px;" />
               </div>
             </div>
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">Threshold:</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzeThreshold">Threshold:</label>
               <input type="number" id="analyzeThreshold" value="0" step="any" class="form-input-num" style="width: 90px;" />
-              <label class="title-field-label">Cutoff:</label>
+              <label class="title-field-label" for="analyzeCutoff">Cutoff:</label>
               <input type="number" id="analyzeCutoff" value="10" step="any" class="form-input-num" style="width: 90px;" />
             </div>
           </div>
           <div class="analyze-tab-panel" data-apanel="function" style="display: none;">
             <div style="margin-bottom: 8px;">
-              <label class="title-field-label">y = f(x) — sin, cos, exp, log, sqrt, pi, a..i:</label>
+              <label class="title-field-label" for="analyzeFuncExpr">y = f(x) — sin, cos, exp, log, sqrt, pi, a..i:</label>
               <input type="text" id="analyzeFuncExpr" value="sin(pi*x/180)" class="form-input-text full-width" />
             </div>
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <label class="title-field-label">X min:</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <label class="title-field-label" for="analyzeFuncXMin">X min:</label>
               <input type="number" id="analyzeFuncXMin" value="-200" step="any" class="form-input-num" style="width: 90px;" />
-              <label class="title-field-label">X max:</label>
+              <label class="title-field-label" for="analyzeFuncXMax">X max:</label>
               <input type="number" id="analyzeFuncXMax" value="200" step="any" class="form-input-num" style="width: 90px;" />
-              <label class="title-field-label">N:</label>
+              <label class="title-field-label" for="analyzeFuncCount">N:</label>
               <input type="number" id="analyzeFuncCount" value="200" min="2" max="2000" class="form-input-num" style="width: 70px;" />
             </div>
           </div>
           <div class="analyze-tab-panel" data-apanel="result" style="display: none;">
-            <textarea id="analyzeResultText" class="form-input-text full-width" rows="8" readonly></textarea>
+            <textarea id="analyzeResultText" class="form-input-text full-width" rows="8" readonly aria-label="Analysis result"></textarea>
           </div>
-          <div id="analyzeStatus" style="min-height: 18px; font-size: 12px; color: var(--text-muted); margin-top: 8px;"></div>
-          <div style="margin-top: 8px; display: flex; justify-content: flex-end; gap: 8px;">
+          <div id="analyzeStatus" style="min-height: 18px; font-size: 12px; color: var(--text-muted);"></div>
+        </div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-left">
             <button class="btn btn-secondary btn-sm" id="analyzeClearBtn">Clear</button>
             <button class="btn btn-secondary btn-sm" id="analyzeCopyBtn">Copy</button>
-            <button class="btn btn-secondary btn-sm" id="analyzeCancelBtn">Close</button>
-            <button class="btn btn-primary btn-sm" id="analyzeApplyBtn">Apply</button>
           </div>
+          <button class="btn btn-primary btn-sm" id="analyzeApplyBtn">Apply</button>
+          <button class="btn btn-secondary btn-sm" id="analyzeCancelBtn">Close</button>
         </div>
       </div>
     </div>
 
     <!-- Read Value Modal Overlay -->
     <div class="modal-overlay" id="readValueOverlay" style="display: none;">
-      <div class="dialog-window read-value-dialog" id="readValueDialog" style="user-select: none;">
+      <div class="dialog-window read-value-dialog" id="readValueDialog" style="user-select: none;" role="dialog" aria-labelledby="readValueTitle">
         <div class="dialog-header">
           <div style="display: flex; align-items: center;">
-            <span class="icon icon-read-value" style="width: 16px; height: 16px; margin-right: 6px;"></span>
+            <svg class="icon-svg" style="width: 16px; height: 16px; margin-right: 6px;" aria-hidden="true"><use href="#soft-pastel-readValue"/></svg>
             <span class="dialog-title" id="readValueTitle">Read Value</span>
           </div>
-          <button class="dialog-close-btn" id="closeReadValueDialogBtn" title="Close"><span class="icon icon-x"></span></button>
+          <button type="button" class="dialog-close-btn" id="closeReadValueDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-content" style="gap: 8px;">
           
@@ -1672,10 +1888,10 @@ a*x*exp(b*x)</textarea>
 
     <!-- Confirm New Project Modal -->
     <div class="modal-overlay" id="confirmOverlay" style="display: none;">
-      <div class="confirm-dialog" id="confirmDialog">
+      <div class="confirm-dialog" id="confirmDialog" role="dialog" aria-labelledby="confirmDialogTitle">
         <div class="dialog-header">
-          <span class="dialog-title">SmaPlot</span>
-          <button class="dialog-close-btn" id="closeConfirmBtn" title="Close"><span class="icon icon-x"></span></button>
+          <span class="dialog-title" id="confirmDialogTitle">SmaPlot</span>
+          <button type="button" class="dialog-close-btn" id="closeConfirmBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="confirm-body" id="confirmMessage"></div>
         <div class="confirm-footer">
@@ -1688,17 +1904,17 @@ a*x*exp(b*x)</textarea>
 
     <!-- Save As Project Modal -->
     <div class="modal-overlay" id="saveAsOverlay" style="display: none;">
-      <div class="confirm-dialog" id="saveAsDialog" style="width: 400px;">
+      <div class="confirm-dialog" id="saveAsDialog" style="width: 400px;" role="dialog" aria-labelledby="saveAsDialogTitle">
         <div class="dialog-header">
-          <span class="dialog-title">Save As</span>
-          <button class="dialog-close-btn" id="closeSaveAsBtn" title="Close"><span class="icon icon-x"></span></button>
+          <span class="dialog-title" id="saveAsDialogTitle">Save As</span>
+          <button type="button" class="dialog-close-btn" id="closeSaveAsBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
-        <div class="confirm-body" style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px;">
-          <div style="font-size: 12px; color: var(--slate-600); font-weight: 500;">File name:</div>
+        <div class="confirm-body" style="display: flex; flex-direction: column; gap: 10px;">
+          <label class="title-field-label" for="saveAsFileNameInput">File name:</label>
           <input
             type="text"
             id="saveAsFileNameInput"
-            style="width: 100%; font-size: 13px; padding: 6px 10px; border: 1px solid var(--slate-300); border-radius: 4px; outline: none; font-family: var(--font-sans);"
+            class="form-input-text full-width"
             placeholder="Project.SMP"
           />
           <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--slate-500);">
@@ -1706,19 +1922,550 @@ a*x*exp(b*x)</textarea>
             <span style="font-weight: 500; color: var(--slate-700);">SMP Project (*.SMP)</span>
           </div>
         </div>
-        <div class="confirm-footer" style="padding: 10px 18px; display: flex; justify-content: flex-end; gap: 8px; background: var(--slate-50); border-top: 1px solid var(--slate-200);">
+        <div class="confirm-footer">
           <button class="btn btn-primary" id="saveAsConfirmBtn">Save</button>
           <button class="btn btn-secondary" id="saveAsCancelBtn">Cancel</button>
         </div>
       </div>
     </div>
 
+    <!-- Save Data Modal -->
+    <div class="modal-overlay" id="saveDataOverlay" style="display: none;">
+      <div class="confirm-dialog" id="saveDataDialog" style="width: 400px;" role="dialog" aria-labelledby="saveDataDialogTitle">
+        <div class="dialog-header">
+          <span class="dialog-title" id="saveDataDialogTitle">Save Data</span>
+          <button type="button" class="dialog-close-btn" id="closeSaveDataBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="confirm-body" style="display: flex; flex-direction: column; gap: 10px;">
+          <label class="title-field-label" for="saveDataFileNameInput">File name:</label>
+          <input
+            type="text"
+            id="saveDataFileNameInput"
+            class="form-input-text full-width"
+            placeholder="data.txt"
+          />
+          <div style="display: flex; gap: 16px; align-items: center; font-size: 12px; color: var(--slate-700);">
+            <label class="radio-label"><input type="radio" name="saveDataDelim" value="tab" checked /> TAB-separated (.txt)</label>
+            <label class="radio-label"><input type="radio" name="saveDataDelim" value="comma" /> Comma-separated (.csv)</label>
+          </div>
+        </div>
+        <div class="confirm-footer">
+          <button class="btn btn-primary" id="saveDataConfirmBtn">Save</button>
+          <button class="btn btn-secondary" id="saveDataCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dot Annotation Modal Overlay -->
+    <div class="modal-overlay" id="dotOverlay" style="display: none;">
+      <div class="dialog-window dot-dialog" id="dotDialog" role="dialog" aria-labelledby="dotDialogTitle">
+        <div class="dialog-header">
+          <div class="dialog-title" id="dotDialogTitle">Dot</div>
+          <button type="button" class="dialog-close-btn" id="closeDotDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="dialog-body">
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotPlotType">Plot type</label>
+              <select id="dotPlotType" class="form-select full-width"></select>
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotLineType">Line type</label>
+              <select id="dotLineType" class="form-select full-width">
+                <option value="no_line" selected>No Line</option>
+                <option value="solid">Solid</option>
+                <option value="dash">Dash</option>
+                <option value="dotted">Dotted</option>
+                <option value="dash_dot">Dash Dot</option>
+                <option value="dash_dot_dot">Dash Dot Dot</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="prop-grid-3col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotColor">Dot color</label>
+              <input type="color" id="dotColor" value="#000000" class="color-picker-box full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotPaintColor">Paint color</label>
+              <input type="color" id="dotPaintColor" value="#ffffff" class="color-picker-box full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotLineColor">Line color</label>
+              <input type="color" id="dotLineColor" value="#000000" class="color-picker-box full-width" />
+            </div>
+          </div>
+
+          <div class="prop-grid-3col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotSize">Size (mm)</label>
+              <input type="number" id="dotSize" value="3" min="0.5" max="30" step="0.5" class="form-input-num full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotWidth">Width (mm)</label>
+              <input type="number" id="dotWidth" value="0.4" min="0.1" max="10" step="0.1" class="form-input-num full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotLength">Length (mm)</label>
+              <input type="number" id="dotLength" value="10" min="0" max="100" step="1" class="form-input-num full-width" />
+            </div>
+          </div>
+
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotBrush">Brush</label>
+              <select id="dotBrush" class="form-select full-width">
+                <option value="filled" selected>filled</option>
+                <option value="empty">empty</option>
+                <option value="white">white</option>
+                <option value="hatch1">hatch1</option>
+                <option value="hatch2">hatch2</option>
+                <option value="hatch3">hatch3</option>
+                <option value="hatch4">hatch4</option>
+                <option value="hatch5">hatch5</option>
+                <option value="hatch6">hatch6</option>
+              </select>
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotPitch">Pitch (mm)</label>
+              <input type="number" id="dotPitch" value="3" min="0.5" max="20" step="0.5" class="form-input-num full-width" />
+            </div>
+          </div>
+
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotPosX">Position X (mm)</label>
+              <input type="number" id="dotPosX" value="50" step="0.5" class="form-input-num full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="dotPosY">Position Y (mm)</label>
+              <input type="number" id="dotPosY" value="50" step="0.5" class="form-input-num full-width" />
+            </div>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-left">
+            <button class="btn btn-secondary btn-sm" id="dotMouseBtn">Mouse</button>
+            <button class="btn btn-secondary btn-sm" id="dotDeleteBtn">Delete</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="dotOkBtn">OK</button>
+          <button class="btn btn-secondary btn-sm" id="dotCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Figure / Image Annotation Modal Overlay -->
+    <div class="modal-overlay" id="figureOverlay" style="display: none;">
+      <div class="dialog-window figure-dialog" id="figureDialog" role="dialog" aria-labelledby="figureDialogTitle">
+        <div class="dialog-header">
+          <div class="dialog-title" id="figureDialogTitle">Figure</div>
+          <button type="button" class="dialog-close-btn" id="closeFigureDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="dialog-body">
+          <input type="file" id="figFileInput" accept="image/*,.svg" style="display: none;" />
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <input type="text" id="figFileName" class="form-input-text" style="flex: 1;" readonly placeholder="Select an image (PNG, JPG, SVG, BMP)..." aria-label="Selected image file" />
+            <button class="btn btn-secondary btn-sm" id="figBrowseBtn">Browse</button>
+          </div>
+
+          <div class="fig-preview-box">
+            <img id="figPreviewImg" alt="Figure preview" style="display: none;" />
+            <div id="figPreviewEmpty" class="fig-preview-empty">No image selected</div>
+          </div>
+
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="figPosX">Position X (mm)</label>
+              <input type="number" id="figPosX" value="10" step="0.5" class="form-input-num full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="figPosY">Position Y (mm)</label>
+              <input type="number" id="figPosY" value="10" step="0.5" class="form-input-num full-width" />
+            </div>
+          </div>
+
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="figWidth">Width (mm)</label>
+              <input type="number" id="figWidth" value="40" min="2" step="0.5" class="form-input-num full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="figHeight">Height (mm)</label>
+              <input type="number" id="figHeight" value="30" min="2" step="0.5" class="form-input-num full-width" />
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 14px; align-items: center;">
+            <label class="checkbox-label"><input type="checkbox" id="figLockAspect" checked /> Lock aspect ratio</label>
+            <label class="checkbox-label"><input type="checkbox" id="figAbsolutePos" /> Absolute position</label>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-left">
+            <button class="btn btn-secondary btn-sm" id="figDeleteBtn">Delete</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="figOkBtn">OK</button>
+          <button class="btn btn-secondary btn-sm" id="figCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data Mask Modal -->
+    <div class="modal-overlay" id="maskOverlay" style="display: none;">
+      <div class="dialog-window mask-dialog" id="maskDialog" role="dialog" aria-labelledby="maskDialogTitle">
+        <div class="dialog-header">
+          <span class="dialog-title" id="maskDialogTitle">Data Mask</span>
+          <button type="button" class="dialog-close-btn" id="closeMaskDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="mask-body">
+          <div class="mask-list-panel">
+            <div class="mask-list-header">
+              <span class="mask-col-target">Series</span>
+              <span class="mask-col-num">Xmin</span>
+              <span class="mask-col-num">Xmax</span>
+              <span class="mask-col-num">Ymin</span>
+              <span class="mask-col-num">Ymax</span>
+            </div>
+            <div class="mask-list-box" id="maskListBox"></div>
+          </div>
+          <div class="mask-sidebar">
+            <button class="btn btn-primary btn-sm" id="maskNewBtn">New</button>
+            <button class="btn btn-secondary btn-sm" id="maskDeleteBtn">Delete</button>
+            <button class="btn btn-secondary btn-sm" id="maskCancelBtn">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export Modal Overlay -->
+    <div class="modal-overlay" id="exportOverlay" style="display: none;">
+      <div class="dialog-window export-dialog" id="exportDialog" role="dialog" aria-labelledby="exportDialogTitle">
+        <div class="dialog-header">
+          <span class="dialog-title" id="exportDialogTitle">Export Graph</span>
+          <button type="button" class="dialog-close-btn" id="closeExportDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="dialog-body">
+          <div class="form-field-stacked">
+            <label class="title-field-label" for="exportFileName">File name</label>
+            <input type="text" id="exportFileName" class="form-input-text full-width" value="plot" />
+          </div>
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="exportFormat">Format</label>
+              <select id="exportFormat" class="form-select full-width">
+                <option value="svg" selected>SVG Vector (.svg)</option>
+                <option value="png">PNG Image (.png)</option>
+                <option value="jpg">JPG Image (.jpg)</option>
+                <option value="clipboard">Copy to Clipboard</option>
+              </select>
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="exportScope">Scope</label>
+              <select id="exportScope" class="form-select full-width">
+                <option value="selected" selected>Selected Plot</option>
+                <option value="all">All Plots</option>
+              </select>
+            </div>
+          </div>
+          <div class="prop-grid-2col">
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="exportMargin">Margin (px)</label>
+              <input type="number" id="exportMargin" value="12" min="0" max="100" class="form-input-num full-width" />
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="exportScale">Raster Scale (PNG/JPG)</label>
+              <input type="number" id="exportScale" value="4" min="1" max="12" class="form-input-num full-width" />
+            </div>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary btn-sm" id="exportConfirmBtn">Export</button>
+          <button class="btn btn-secondary btn-sm" id="exportCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal Overlay -->
+    <div class="modal-overlay" id="setupOverlay" style="display: none;">
+      <div class="dialog-window setup-dialog" id="setupDialog" role="dialog" aria-labelledby="setupDialogTitle">
+        <div class="dialog-header">
+          <span class="dialog-title" id="setupDialogTitle">Settings</span>
+          <button type="button" class="dialog-close-btn" id="closeSetupDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="dialog-body">
+          <fieldset class="setup-fieldset">
+            <legend>Interface</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupShowToolbar" checked /> Show Toolbar</label>
+              <label class="checkbox-label"><input type="checkbox" id="setupShowStatusbar" checked /> Show Status Bar</label>
+            </div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Updates</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupAutoUpdate" checked /> Auto Update</label>
+            </div>
+            <div class="setup-hint">Shows a prompt to reload when a new version of SmaPlot is available.</div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Canvas</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupShowGrid" checked /> Show Canvas Grid</label>
+            </div>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupBgColor">Background</label>
+                <input type="color" id="setupBgColor" value="#ffffff" class="color-picker-box full-width" />
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridStyle">Grid Line Style</label>
+                <select id="setupGridStyle" class="form-select full-width setup-grid-ctrl">
+                  <option value="dashed" selected>Dashed</option>
+                  <option value="dotted">Dotted</option>
+                  <option value="solid">Solid</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMajor">Grid Density</label>
+                <select id="setupGridMajor" class="form-select full-width setup-grid-ctrl">
+                  <option value="3">3 × 3 (coarse)</option>
+                  <option value="4">4 × 4</option>
+                  <option value="5">5 × 5</option>
+                  <option value="6" selected>6 × 6 (default)</option>
+                  <option value="8">8 × 8</option>
+                  <option value="10">10 × 10</option>
+                  <option value="12">12 × 12 (fine)</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMinor">Minor Divisions</label>
+                <select id="setupGridMinor" class="form-select full-width setup-grid-ctrl">
+                  <option value="0">Off</option>
+                  <option value="2">2 per cell</option>
+                  <option value="4">4 per cell</option>
+                  <option value="5">5 per cell</option>
+                  <option value="10" selected>10 per cell</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMajorColor">Major Line Color</label>
+                <input type="color" id="setupGridMajorColor" value="#afbccb" class="color-picker-box full-width setup-grid-ctrl" />
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMinorColor">Minor Line Color</label>
+                <input type="color" id="setupGridMinorColor" value="#e2e8f0" class="color-picker-box full-width setup-grid-ctrl" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Editing</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupAutoRenewColors" /> Auto-renew series color on new data</label>
+            </div>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupNudgePx" title="Arrow keys move selected objects by this step; Shift moves 10×">Arrow-key Step</label>
+                <select id="setupNudgePx" class="form-select full-width">
+                  <option value="1" selected>1 px (Shift 10 px)</option>
+                  <option value="2">2 px (Shift 20 px)</option>
+                  <option value="5">5 px (Shift 50 px)</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Snapping</legend>
+            <div class="setup-check-grid">
+              <label class="checkbox-label" title="Plot frame edges snap to the canvas major grid lines"><input type="checkbox" id="setupSnapGrid" checked /> Canvas grid</label>
+              <label class="checkbox-label" title="Texts and objects snap to the center of their plot frame"><input type="checkbox" id="setupSnapFrameCenter" checked /> Frame center</label>
+              <label class="checkbox-label" title="Plots snap to other plots; texts, figures, dots and shapes snap to each other and to their frame"><input type="checkbox" id="setupSnapObjects" /> Other objects</label>
+              <label class="checkbox-label" title="Plots snap to the edges and center of the canvas page"><input type="checkbox" id="setupSnapPage" /> Canvas page</label>
+            </div>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupSnapPoints">Snap Points</label>
+                <select id="setupSnapPoints" class="form-select full-width setup-snap-obj-ctrl">
+                  <option value="both" selected>Edges &amp; centers</option>
+                  <option value="edges">Edges only</option>
+                  <option value="centers">Centers only</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupSnapDistance">Snap Distance</label>
+                <select id="setupSnapDistance" class="form-select full-width setup-snap-obj-ctrl">
+                  <option value="4">4 px</option>
+                  <option value="6" selected>6 px</option>
+                  <option value="8">8 px</option>
+                  <option value="12">12 px</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupSnapMm" title="Moves objects in fixed millimetre steps when no other snap applies">Snap Step</label>
+                <select id="setupSnapMm" class="form-select full-width">
+                  <option value="0" selected>Off</option>
+                  <option value="0.5">0.5 mm</option>
+                  <option value="1">1 mm</option>
+                  <option value="2">2 mm</option>
+                  <option value="5">5 mm</option>
+                </select>
+              </div>
+            </div>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupShowSnapGuides" checked /> Show smart guides</label>
+            </div>
+            <div class="setup-hint">Hold Alt while dragging to move freely without snapping.</div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Files</legend>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupRecentLimit">Recent Files</label>
+                <select id="setupRecentLimit" class="form-select full-width">
+                  <option value="5" selected>5 files</option>
+                  <option value="10">10 files</option>
+                  <option value="15">15 files</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field-stacked">
+              <label class="title-field-label" for="setupFigureFormat">Inserted figures in .SMP / .SMA</label>
+              <select id="setupFigureFormat" class="form-select full-width">
+                <option value="bmp" selected>Convert to BMP (opens in Sma4Win)</option>
+                <option value="original">Keep original format (SmaPlot only)</option>
+              </select>
+            </div>
+          </fieldset>
+        </div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-left">
+            <button class="btn btn-secondary btn-sm" id="setupResetBtn">Reset Defaults</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="setupOkBtn">OK</button>
+          <button class="btn btn-secondary btn-sm" id="setupCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scientific Calculator Modal Overlay -->
+    <div class="modal-overlay" id="calculatorOverlay" style="display: none;">
+      <div class="dialog-window calculator-dialog" id="calculatorDialog" role="dialog" aria-labelledby="calculatorDialogTitle">
+        <div class="dialog-header">
+          <span class="dialog-title" id="calculatorDialogTitle">Scientific Calculator</span>
+          <button type="button" class="dialog-close-btn" id="closeCalculatorBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="dialog-body">
+          <div class="calc-display">
+            <div class="calc-history" id="calcHistory" aria-live="polite"></div>
+            <input type="text" id="calcExprInput" class="calc-expr" spellcheck="false" autocomplete="off" aria-label="Expression" placeholder="0" />
+            <div class="calc-result" id="calcResult" aria-live="polite">0</div>
+          </div>
+          <div class="calc-keys">
+            <button type="button" class="calc-key calc-key-mode" data-calc-action="angle" id="calcAngleBtn" title="Toggle degrees / radians">RAD</button>
+            <button type="button" class="calc-key" data-calc-insert="(">(</button>
+            <button type="button" class="calc-key" data-calc-insert=")">)</button>
+            <button type="button" class="calc-key calc-key-ctl" data-calc-action="back" title="Backspace" aria-label="Backspace">⌫</button>
+            <button type="button" class="calc-key calc-key-ctl" data-calc-action="clear" title="Clear">AC</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="sin(">sin</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="cos(">cos</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="tan(">tan</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="π">π</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-action="ans" title="Last result">Ans</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="asin(">sin⁻¹</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="acos(">cos⁻¹</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="atan(">tan⁻¹</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="ln(">ln</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="log(" title="Base-10 logarithm">log</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="^2">x²</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="^">xʸ</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="√(">√x</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-action="recip">1/x</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="exp(">eˣ</button>
+            <button type="button" class="calc-key" data-calc-insert="7">7</button>
+            <button type="button" class="calc-key" data-calc-insert="8">8</button>
+            <button type="button" class="calc-key" data-calc-insert="9">9</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="÷">÷</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="abs(">|x|</button>
+            <button type="button" class="calc-key" data-calc-insert="4">4</button>
+            <button type="button" class="calc-key" data-calc-insert="5">5</button>
+            <button type="button" class="calc-key" data-calc-insert="6">6</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="×">×</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="×10^">×10ˣ</button>
+            <button type="button" class="calc-key" data-calc-insert="1">1</button>
+            <button type="button" class="calc-key" data-calc-insert="2">2</button>
+            <button type="button" class="calc-key" data-calc-insert="3">3</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="−">−</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-action="fact" title="Factorial (Γ(x+1))">x!</button>
+            <button type="button" class="calc-key" data-calc-insert="0">0</button>
+            <button type="button" class="calc-key" data-calc-insert=".">.</button>
+            <button type="button" class="calc-key" data-calc-action="neg" title="Change sign">±</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="+">+</button>
+            <button type="button" class="calc-key calc-key-eq" data-calc-action="eval" title="Calculate (Enter)">=</button>
+          </div>
+          <div class="setup-hint">Plot constants a–i can be typed directly. Enter calculates.</div>
+        </div>
+        <div class="dialog-footer">
+          <div class="dialog-footer-left">
+            <button class="btn btn-secondary btn-sm" id="calcCopyBtn">Copy Result</button>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="calcCloseBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help Modal Overlay -->
+    <div class="modal-overlay" id="helpOverlay" style="display: none;">
+      <div class="dialog-window help-dialog" id="helpDialog" role="dialog" aria-labelledby="helpDialogTitle">
+        <div class="dialog-header">
+          <span class="dialog-title" id="helpDialogTitle">SmaPlot Help</span>
+          <button type="button" class="dialog-close-btn" id="closeHelpDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+        </div>
+        <div class="help-body">
+          <div class="help-section">
+            <h4>Keyboard Shortcuts</h4>
+            <div class="help-grid">
+              <span class="help-key">Ctrl+O / Ctrl+S</span><span>Open files / Save project (.SMP)</span>
+              <span class="help-key">Ctrl+Z / Ctrl+Y</span><span>Undo / Redo (also Ctrl+Shift+Z)</span>
+              <span class="help-key">Ctrl+A</span><span>Select all objects / plots</span>
+              <span class="help-key">Ctrl+X / C / V / D</span><span>Cut / Copy / Paste / Duplicate selected objects</span>
+              <span class="help-key">Ctrl+Click</span><span>Multi-select plots, legends, or annotations</span>
+              <span class="help-key">Del</span><span>Delete selected plot or object</span>
+              <span class="help-key">Ctrl+Wheel / +/-/0</span><span>Zoom canvas in, out, or reset 100%</span>
+              <span class="help-key">Right-Drag</span><span>Marquee export area (SVG, PNG, JPG, Clipboard)</span>
+              <span class="help-key">F3 / F1</span><span>Scientific calculator / Open this Help</span>
+            </div>
+          </div>
+          <div class="help-section">
+            <h4>Text Formatting Codes (Title / Legend)</h4>
+            <div class="help-grid">
+              <span class="help-key">^text@ / _text@</span><span>Superscript / Subscript (e.g. cm^-1@, H_2@O)</span>
+              <span class="help-key">%01E %01N</span><span>Series 1 marker icon &amp; dataset name</span>
+              <span class="help-key">%G ... %A</span><span>Symbol / Greek font mode on &amp; off</span>
+              <span class="help-key">%B %I %U %R</span><span>Bold, Italic, Underline, Reset roman</span>
+              <span class="help-key">%KRRGGBB</span><span>Inline hex text color (e.g. %KFF0000)</span>
+            </div>
+          </div>
+          <div class="help-section">
+            <h4>Math Expressions (X/Y Trans, Fits, Function, Calculator)</h4>
+            <div class="help-grid">
+              <span class="help-key">Operators</span><span>+ - * / ^ (unary sign binds tighter than ^)</span>
+              <span class="help-key">Constants</span><span>a..i (from Constant dialog), pi</span>
+              <span class="help-key">Functions</span><span>sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, exp, ln, log, sqrt, abs</span>
+            </div>
+          </div>
+        </div>
+        <div class="dialog-footer" style="display: flex; justify-content: flex-end; gap: 6px;">
+          <button class="btn btn-primary btn-sm" id="helpCloseBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
     <!-- About Modal -->
     <div class="modal-overlay" id="aboutOverlay" style="display: none;">
-      <div class="dialog-window about-dialog" id="aboutDialog">
+      <div class="dialog-window about-dialog" id="aboutDialog" role="dialog" aria-labelledby="aboutDialogTitle">
         <div class="dialog-header">
-          <span class="dialog-title">About</span>
-          <button class="dialog-close-btn" id="closeAboutBtn" title="Close"><span class="icon icon-x"></span></button>
+          <span class="dialog-title" id="aboutDialogTitle">About</span>
+          <button type="button" class="dialog-close-btn" id="closeAboutBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="about-body">
           <div class="about-icon">
@@ -1738,10 +2485,10 @@ a*x*exp(b*x)</textarea>
 
     <!-- Custom Color Picker Modal Overlay -->
     <div class="modal-overlay" id="colorPickerOverlay" style="display: none;">
-      <div class="dialog-window color-picker-dialog" id="colorPickerDialog">
+      <div class="dialog-window color-picker-dialog" id="colorPickerDialog" role="dialog" aria-labelledby="colorPickerTitle">
         <div class="dialog-header">
-          <div class="dialog-title">Color</div>
-          <button class="dialog-close-btn" id="closeColorPickerBtn" title="Close"><span class="icon icon-x"></span></button>
+          <div class="dialog-title" id="colorPickerTitle">Color</div>
+          <button type="button" class="dialog-close-btn" id="closeColorPickerBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-body color-picker-body">
           <!-- Left: Palettes -->
@@ -1783,7 +2530,7 @@ a*x*exp(b*x)</textarea>
                   <div class="color-preview-swatch" id="colorPreviewCurrent"></div>
                 </div>
                 <div class="color-hex-group">
-                  <span class="color-input-label">Hex:</span>
+                  <label class="color-input-label" for="colorHexInput">Hex:</label>
                   <input type="text" id="colorHexInput" class="form-input-text" maxlength="7" style="width: 80px; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase;" value="#000000" />
                 </div>
               </div>
@@ -1792,30 +2539,30 @@ a*x*exp(b*x)</textarea>
               <div class="color-channels-grid">
                 <div class="color-channel-col">
                   <div class="color-input-row">
-                    <span class="color-input-label">Hue:</span>
+                    <label class="color-input-label" for="colorHInput">Hue:</label>
                     <input type="number" id="colorHInput" class="form-input-num" min="0" max="360" value="0" />
                   </div>
                   <div class="color-input-row">
-                    <span class="color-input-label">Sat:</span>
+                    <label class="color-input-label" for="colorSInput">Sat:</label>
                     <input type="number" id="colorSInput" class="form-input-num" min="0" max="100" value="0" />
                   </div>
                   <div class="color-input-row">
-                    <span class="color-input-label">Val:</span>
+                    <label class="color-input-label" for="colorVInput">Val:</label>
                     <input type="number" id="colorVInput" class="form-input-num" min="0" max="100" value="0" />
                   </div>
                 </div>
 
                 <div class="color-channel-col">
                   <div class="color-input-row">
-                    <span class="color-input-label">Red:</span>
+                    <label class="color-input-label" for="colorRInput">Red:</label>
                     <input type="number" id="colorRInput" class="form-input-num" min="0" max="255" value="0" />
                   </div>
                   <div class="color-input-row">
-                    <span class="color-input-label">Green:</span>
+                    <label class="color-input-label" for="colorGInput">Green:</label>
                     <input type="number" id="colorGInput" class="form-input-num" min="0" max="255" value="0" />
                   </div>
                   <div class="color-input-row">
-                    <span class="color-input-label">Blue:</span>
+                    <label class="color-input-label" for="colorBInput">Blue:</label>
                     <input type="number" id="colorBInput" class="form-input-num" min="0" max="255" value="0" />
                   </div>
                 </div>

@@ -1,8 +1,8 @@
 import type { SmpLineAnnotation } from '../types.ts'
-import { getPlotSmpDoc, getSelectedPlotSvg, updatePlotVisual } from './plot/index.ts'
+import { computeVisiblePlotCenterMm, getPlotSmpDoc, getSelectedPlotSvg, setObjectSelection, setSelectedPlotSvg, updatePlotVisual } from './plot/index.ts'
 import { pushUndoState } from '../utils/undoManager.ts'
 import { beginShapeDraw } from './ShapeDraw.ts'
-import { makeDraggable } from '../utils/draggable.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
 
 let currentTargetSvg: SVGSVGElement | null = null
 let currentAnnotationIndex: number = -1
@@ -121,6 +121,9 @@ export function initArrowDialog(overlayEl: HTMLElement): void {
         smpDoc.annotationLines[currentAnnotationIndex] = mergeArrowFromDialog(smpDoc.annotationLines[currentAnnotationIndex])
       } else {
         smpDoc.annotationLines.push(buildArrowFromDialog())
+        currentAnnotationIndex = smpDoc.annotationLines.length - 1
+        setSelectedPlotSvg(svg)
+        setObjectSelection([{ kind: 'annotation', svg, annotationIdx: currentAnnotationIndex }])
       }
 
       annotationCommitted = true
@@ -180,6 +183,7 @@ export function initArrowDialog(overlayEl: HTMLElement): void {
   if (headerEl && dialogEl) {
     makeDraggable(dialogEl, headerEl)
   }
+  bindDialogEnterSubmit(overlayEl, '#arrowOkBtn')
 }
 
 export function showArrowDialog(
@@ -242,10 +246,12 @@ export function showArrowDialog(
       if (colorEl) colorEl.value = '#000000'
       if (lineTypeEl) lineTypeEl.value = 'solid'
       if (pitchEl) pitchEl.value = '3'
-      if (xStartEl) xStartEl.value = '18'
-      if (yStartEl) yStartEl.value = '92'
-      if (xEndEl) xEndEl.value = '18'
-      if (yEndEl) yEndEl.value = '20'
+      const center = computeVisiblePlotCenterMm(svg)
+      const halfSpan = Math.min(18, Math.max(8, center.docWidthMm * 0.14))
+      if (xStartEl) xStartEl.value = String(Number(Math.max(2, center.xMm - halfSpan).toFixed(1)))
+      if (yStartEl) yStartEl.value = String(center.yMm)
+      if (xEndEl) xEndEl.value = String(Number(Math.min(center.docWidthMm - 2, center.xMm + halfSpan).toFixed(1)))
+      if (yEndEl) yEndEl.value = String(center.yMm)
       if (shapeEl) shapeEl.value = 'arrow_end'
       if (spreadEl) spreadEl.value = '30'
       if (shutEl) shutEl.value = '100'
@@ -260,12 +266,14 @@ export function showArrowDialog(
   const dialogEl = overlayEl.querySelector<HTMLElement>('#arrowDialog')
   if (dialogEl) {
     dialogEl.style.display = ''
+    bringDialogToFront(dialogEl)
     if (!window.matchMedia('(max-width: 640px)').matches) {
       dialogEl.style.left = `${Math.max(20, (window.innerWidth - 480) / 2)}px`
       dialogEl.style.top = `${Math.max(20, (window.innerHeight - 380) / 2)}px`
     }
   }
   overlayEl.style.display = 'flex'
+  overlayEl.querySelector<HTMLInputElement>('#arrowXStartInput')?.focus()
 }
 
 export function hideArrowDialog(overlayEl: HTMLElement): void {

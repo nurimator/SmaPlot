@@ -1,7 +1,7 @@
 import type { NiceScaleResult } from '../types.ts'
 import { logMajorMantissas } from './axisLabels.ts'
 
-export type ValueScaleKind = 'linear' | 'log'
+export type ValueScaleKind = 'linear' | 'log' | 'inverse' | 'inverse_normal'
 
 // axis scale type codes
 export const AXIS_SCALE_TYPE_CODES: Record<string, number> = {
@@ -14,6 +14,18 @@ export const AXIS_SCALE_TYPE_CODES: Record<string, number> = {
 
 export function isLogScaleType(scaleType: number | undefined): boolean {
   return scaleType === 1 || scaleType === 3
+}
+
+export function isInverseScaleType(scaleType: number | undefined): boolean {
+  return scaleType === 2 || scaleType === 4
+}
+
+export function axisScaleKind(scaleType: number | undefined, logScale: boolean | undefined): ValueScaleKind {
+  if (scaleType === 1 || scaleType === 3) return 'log'
+  if (scaleType === 2) return 'inverse_normal'
+  if (scaleType === 4) return 'inverse'
+  if (scaleType === 0) return 'linear'
+  return logScale ? 'log' : 'linear'
 }
 
 export function axisScaleTypeName(scaleType: number | undefined, logScale: boolean | undefined): string {
@@ -39,9 +51,12 @@ export interface ValueScale {
   unitToPixel: (unit: number) => number
   pixelToUnit: (pixel: number) => number
   valueToPixel: (value: number) => number
+  tickToPixel: (tickValue: number) => number
   pixelToValue: (pixel: number) => number
   clampValue: (value: number) => number
 }
+
+const INV_EPS = 1e-100
 
 function logDomain(min: number, max: number): { min: number; max: number } {
   let lo = Number.isFinite(min) && min > 0 ? min : NaN
@@ -53,6 +68,16 @@ function logDomain(min: number, max: number): { min: number; max: number } {
   return { min: lo, max: hi }
 }
 
+function inverseDomain(min: number, max: number): { min: number; max: number } {
+  let lo = Number.isFinite(min) && Math.abs(min) > INV_EPS ? min : NaN
+  let hi = Number.isFinite(max) && Math.abs(max) > INV_EPS ? max : NaN
+  if (!Number.isFinite(lo) && !Number.isFinite(hi)) return { min: 0.1, max: 10 }
+  if (!Number.isFinite(lo)) lo = hi > 0 ? hi / 10 : hi * 10
+  if (!Number.isFinite(hi)) hi = lo > 0 ? lo * 10 : lo / 10
+  if (lo === hi) hi = lo * 2
+  return { min: lo, max: hi }
+}
+
 export function createValueScale(
   min: number,
   max: number,
@@ -60,20 +85,46 @@ export function createValueScale(
   pixelEnd: number,
   kind: ValueScaleKind = 'linear'
 ): ValueScale {
-  const domain = kind === 'log' ? logDomain(min, max) : {
-    min: Number.isFinite(min) ? min : 0,
-    max: Number.isFinite(max) ? max : 10,
+  const domain = kind === 'log'
+    ? logDomain(min, max)
+    : kind === 'inverse'
+      ? inverseDomain(min, max)
+      : {
+          min: Number.isFinite(min) ? min : 0,
+          max: Number.isFinite(max) ? max : 10,
+        }
+  if (domain.min === domain.max) {
+    domain.max = kind === 'log' ? domain.min * 10 : domain.min + 1
   }
-  if (domain.min === domain.max) domain.max = kind === 'log' ? domain.min * 10 : domain.min + 1
-  const unitMin = kind === 'log' ? Math.log10(domain.min) : domain.min
-  const unitMax = kind === 'log' ? Math.log10(domain.max) : domain.max
+  const unitMin = kind === 'log'
+    ? Math.log10(domain.min)
+    : kind === 'inverse'
+      ? 1 / domain.min
+      : domain.min
+  const unitMax = kind === 'log'
+    ? Math.log10(domain.max)
+    : kind === 'inverse'
+      ? 1 / domain.max
+      : domain.max
   const unitSpan = unitMax - unitMin
-  const isValid = (value: number): boolean =>
-    Number.isFinite(value) && (kind === 'linear' || value > 0)
-  const valueToUnit = (value: number): number =>
-    kind === 'log' ? (isValid(value) ? Math.log10(value) : NaN) : value
-  const unitToValue = (unit: number): number =>
-    kind === 'log' ? (Number.isFinite(unit) ? Math.pow(10, unit) : NaN) : unit
+  const isValid = (value: number): boolean => {
+    if (!Number.isFinite(value)) return false
+    if (kind === 'log') return value > 0
+    if (kind === 'inverse' || kind === 'inverse_normal') return Math.abs(value) > INV_EPS
+    return true
+  }
+  const valueToUnit = (value: number): number => {
+    if (!isValid(value)) return NaN
+    if (kind === 'log') return Math.log10(value)
+    if (kind === 'inverse' || kind === 'inverse_normal') return 1 / value
+    return value
+  }
+  const unitToValue = (unit: number): number => {
+    if (!Number.isFinite(unit)) return NaN
+    if (kind === 'log') return Math.pow(10, unit)
+    if (kind === 'inverse' || kind === 'inverse_normal') return Math.abs(unit) > INV_EPS ? 1 / unit : NaN
+    return unit
+  }
   const unitToPixel = (unit: number): number => {
     if (!Number.isFinite(unit) || unitSpan === 0) return pixelStart
     return pixelStart + ((unit - unitMin) / unitSpan) * (pixelEnd - pixelStart)
@@ -84,12 +135,18 @@ export function createValueScale(
   }
   const valueToPixel = (value: number): number => {
     const unit = valueToUnit(value)
-    return kind === 'log' && !Number.isFinite(unit) ? pixelStart : unitToPixel(unit)
+    return !Number.isFinite(unit) ? pixelStart : unitToPixel(unit)
+  }
+  const tickToPixel = (tickValue: number): number => {
+    if (kind === 'inverse_normal') return unitToPixel(tickValue)
+    return valueToPixel(tickValue)
   }
   const pixelToValue = (pixel: number): number => unitToValue(pixelToUnit(pixel))
+  const uLow = Math.min(unitMin, unitMax)
+  const uHigh = Math.max(unitMin, unitMax)
+  const uTol = Math.max(Number.EPSILON * Math.max(Math.abs(uLow), Math.abs(uHigh), 1), (uHigh - uLow) * 1e-12)
   const low = Math.min(domain.min, domain.max)
   const high = Math.max(domain.min, domain.max)
-  const containsTolerance = Math.max(Number.EPSILON * Math.max(Math.abs(low), Math.abs(high), 1), (high - low) * 1e-12)
   return {
     kind,
     min: domain.min,
@@ -99,15 +156,26 @@ export function createValueScale(
     pixelStart,
     pixelEnd,
     isValid,
-    contains: (value: number): boolean => isValid(value) && value >= low - containsTolerance && value <= high + containsTolerance,
+    contains: (value: number): boolean => {
+      if (!isValid(value)) return false
+      const u = valueToUnit(value)
+      return Number.isFinite(u) && u >= uLow - uTol && u <= uHigh + uTol
+    },
     valueToUnit,
     unitToValue,
     unitToPixel,
     pixelToUnit,
     valueToPixel,
+    tickToPixel,
     pixelToValue,
     clampValue: (value: number): number => {
       if (kind === 'log' && (!Number.isFinite(value) || value <= 0)) return low
+      if (kind === 'inverse' || kind === 'inverse_normal') {
+        if (!isValid(value)) return unitToValue(uLow)
+        const u = valueToUnit(value)
+        const clampedU = Math.max(uLow, Math.min(uHigh, u))
+        return unitToValue(clampedU)
+      }
       if (!Number.isFinite(value)) return low
       return Math.max(low, Math.min(high, value))
     },
@@ -168,6 +236,52 @@ export function getLogAxisTicks(
       const value = parseFloat(raw.toPrecision(12))
       if (majorMantissas.has(mantissa)) major.push(value)
       else if (showSubTicks) minor.push(value)
+    }
+  }
+  return { major, minor }
+}
+
+export function getInverseAxisTicks(
+  min: number,
+  max: number,
+  step: number,
+  subDivs: number,
+  showSubTicks = true
+): LogAxisTicks {
+  const domain = inverseDomain(min, max)
+  const a = Math.abs(domain.min)
+  const b = Math.abs(domain.max)
+  const sameSign = (domain.min > 0 && domain.max > 0) || (domain.min < 0 && domain.max < 0)
+  if (sameSign && (a / b > 10 || b / a > 10)) {
+    const sign = domain.min > 0 ? 1 : -1
+    const base = getLogAxisTicks(a, b, showSubTicks, 4)
+    return {
+      major: base.major.map((v) => sign * v),
+      minor: base.minor.map((v) => sign * v),
+    }
+  }
+  const low = Math.min(domain.min, domain.max)
+  const high = Math.max(domain.min, domain.max)
+  const safeStep = step > 0 ? step : computeAutoStep(low, high).increment
+  const eps = safeStep * 1e-6
+  const major: number[] = []
+  const startT = Math.ceil(low / safeStep) * safeStep
+  for (let v = startT; v <= high + eps; v += safeStep) {
+    const cleanV = parseFloat(v.toPrecision(12))
+    if (Math.abs(cleanV) <= INV_EPS) continue
+    if (cleanV >= low - eps && cleanV <= high + eps) major.push(cleanV)
+  }
+  const minor: number[] = []
+  if (showSubTicks && subDivs > 1) {
+    const subStep = safeStep / subDivs
+    const subEps = subStep * 1e-5
+    const startSub = Math.ceil(low / subStep) * subStep
+    for (let v = startSub; v <= high + subEps; v += subStep) {
+      const cleanV = parseFloat(v.toPrecision(12))
+      if (Math.abs(cleanV) <= INV_EPS) continue
+      if (cleanV >= low - subEps && cleanV <= high + subEps) {
+        if (!major.some((m) => Math.abs(m - cleanV) < subEps)) minor.push(cleanV)
+      }
     }
   }
   return { major, minor }
@@ -276,4 +390,3 @@ export function formatTick(value: number): string {
   const str = cleanVal.toFixed(6)
   return str.replace(/\.?0+$/, '')
 }
-
