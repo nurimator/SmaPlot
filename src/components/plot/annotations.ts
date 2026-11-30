@@ -24,10 +24,13 @@ import { SYM_CODE_TO_PLOT } from '../../utils/smpMarkerCodes.ts'
 import { bgrToHex } from '../../utils/smpParser.ts'
 import { getAppSettings } from '../../utils/appSettings.ts'
 import { pushUndoState } from '../../utils/undoManager.ts'
+import { applySnap, clearSnapGuides, createInPlotSnap, registerAnnotationBox, resetAnnotationBoxes } from './snapping.ts'
 
 const HEAD_OUTLINE_PX = 0.02
 
 type AnnotationDragTarget = 'start' | 'end' | 'line' | 'x1y2' | 'x2y1'
+type AxisLock = { x: boolean; y: boolean }
+type MoveMmHandler = (dxMm: number, dyMm: number, altKey: boolean, liveEl: SVGElement | null, lock: AxisLock) => { dxPx: number; dyPx: number }
 
 function snapMmVal(val: number, altKey: boolean): number {
   if (altKey) return val
@@ -49,7 +52,7 @@ function wireSelectableObjectDrag(
   selObj: SelectableObject,
   scaleX: number,
   scaleY: number,
-  onMoveMm: (dxMm: number, dyMm: number, altKey: boolean, liveEl: SVGElement | null) => { dxPx: number; dyPx: number },
+  onMoveMm: MoveMmHandler,
   onDblClick: () => void
 ): void {
   ;(el as HTMLElement | SVGElement).style.cursor = 'move'
@@ -98,6 +101,8 @@ function wireSelectableObjectDrag(
     let moved = false
 
     const liveEl = svg.querySelector<SVGElement>(`[data-obj-tag="${tag}"]`)
+    const snapKey = selObj.kind === 'dot' ? `dot:${selObj.dotIdx}` : selObj.kind === 'figure' ? `figure:${selObj.figureIdx}` : ''
+    const snapCtx = snapKey ? createInPlotSnap(svg, [snapKey]) : null
     const ov = getPlotOverlay(svg)
     const ovEls = Array.from(ov.querySelectorAll<HTMLElement>(`[data-obj-tag="${tag}"]`)).map((node) => ({
       node,
@@ -106,11 +111,21 @@ function wireSelectableObjectDrag(
     }))
 
     const onMove = (moveEv: PointerEvent) => {
-      const dxPx = (moveEv.clientX - startX) * pxScaleX
-      const dyPx = (moveEv.clientY - startY) * pxScaleY
+      let dxPx = (moveEv.clientX - startX) * pxScaleX
+      let dyPx = (moveEv.clientY - startY) * pxScaleY
       if (!moved && Math.hypot(dxPx, dyPx) < 3) return
       moved = true
-      const applied = onMoveMm(dxPx / scaleX, dyPx / scaleY, moveEv.altKey, liveEl)
+      const lock: AxisLock = { x: false, y: false }
+      if (snapCtx && !moveEv.altKey) {
+        const r = applySnap(snapCtx, dxPx, dyPx)
+        dxPx = r.dx
+        dyPx = r.dy
+        lock.x = r.lockX
+        lock.y = r.lockY
+      } else {
+        clearSnapGuides()
+      }
+      const applied = onMoveMm(dxPx / scaleX, dyPx / scaleY, moveEv.altKey, liveEl, lock)
       for (const item of ovEls) {
         item.node.style.left = `${item.left + applied.dxPx}px`
         item.node.style.top = `${item.top + applied.dyPx}px`
@@ -121,6 +136,7 @@ function wireSelectableObjectDrag(
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', cleanup)
       window.removeEventListener('pointercancel', cleanup)
+      clearSnapGuides()
       if (moved) {
         updatePlotVisual(svg)
         pushUndoState()
@@ -142,7 +158,7 @@ function appendTransformHandles(
   selObj: SelectableObject,
   scaleX: number,
   scaleY: number,
-  onMoveMm: (dxMm: number, dyMm: number, altKey: boolean, liveEl: SVGElement | null) => { dxPx: number; dyPx: number },
+  onMoveMm: MoveMmHandler,
   onCornerDrag: (corner: 'nw' | 'ne' | 'sw' | 'se', dxMm: number, dyMm: number, shiftKey: boolean) => void,
   onDblClick: () => void
 ): void {
@@ -262,9 +278,9 @@ export function renderFigureObjects(ctx: PlotRenderContext): void {
     const origH = fig.heightMm
     const aspect = fig.aspectRatio || (origW / Math.max(0.1, origH))
 
-    const onMove = (dxMm: number, dyMm: number, altKey: boolean, liveEl: SVGElement | null) => {
-      const nextX = snapMmVal(origX + dxMm, altKey)
-      const nextY = snapMmVal(origY + dyMm, altKey)
+    const onMove: MoveMmHandler = (dxMm, dyMm, altKey, liveEl, lock) => {
+      const nextX = snapMmVal(origX + dxMm, altKey || lock.x)
+      const nextY = snapMmVal(origY + dyMm, altKey || lock.y)
       fig.xMm = Number(nextX.toFixed(2))
       fig.yMm = Number(nextY.toFixed(2))
       const nx = fig.absolutePos ? fig.xMm * scaleX - svgLeft : margin.l + fig.xMm * scaleX
@@ -392,9 +408,9 @@ export function renderDotObjects(ctx: PlotRenderContext): void {
     const origSize100 = t[6] || 300
     const origLen100 = t[4] || 0
 
-    const onMove = (dxMm: number, dyMm: number, altKey: boolean, liveEl: SVGElement | null) => {
-      const nextXMm = snapMmVal(origX100 / 100 + dxMm, altKey)
-      const nextYMm = snapMmVal(origY100 / 100 + dyMm, altKey)
+    const onMove: MoveMmHandler = (dxMm, dyMm, altKey, liveEl, lock) => {
+      const nextXMm = snapMmVal(origX100 / 100 + dxMm, altKey || lock.x)
+      const nextYMm = snapMmVal(origY100 / 100 + dyMm, altKey || lock.y)
       const parts = obj.lines[0].trim().split(/\s+/)
       parts[0] = String(Math.round(nextXMm * 100))
       parts[1] = String(Math.round(nextYMm * 100))
@@ -449,6 +465,7 @@ export function renderAnnotations(ctx: PlotRenderContext): void {
   const { svg, smpDoc, margin, scaleX, scaleY, sx, sy, su, sr } = ctx
 
   const annotationLines = smpDoc?.annotationLines || []
+  resetAnnotationBoxes(svg)
   annotationLines.forEach((aLine, aIdx) => {
     let x1: number, y1: number, x2: number, y2: number
 
@@ -473,6 +490,7 @@ export function renderAnnotations(ctx: PlotRenderContext): void {
       y1 = margin.t + aLine.y1Norm * scaleY
       y2 = margin.t + aLine.y2Norm * scaleY
     }
+    registerAnnotationBox(svg, aIdx, x1, y1, x2, y2)
 
     const isSelected = isObjectSelected({ kind: 'annotation', svg, annotationIdx: aIdx })
 

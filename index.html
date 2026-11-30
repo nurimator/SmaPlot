@@ -379,6 +379,7 @@
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="function_a">Draw Function(A)</div>
               <div class="dropdown-item" data-action="setup_constants">Setup Constants(P) Ctrl+G</div>
+              <div class="dropdown-item" data-action="calculator">Scientific Calculator</div>
               <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="copy_clipboard">Copy to Clipboard</div>
             </div>
@@ -386,15 +387,9 @@
           <div class="menu-item" data-menu="option" data-accesskey="o">
             Option<span class="menu-accel"> (O)</span>
             <div class="menu-dropdown">
-              <div class="dropdown-item" data-action="setup">Setup</div>
-              <div class="dropdown-item" data-action="arithmetic">Arithmetic operation</div>
-            </div>
-          </div>
-          <div class="menu-item" data-menu="help" data-accesskey="h">
-            Help<span class="menu-accel"> (H)</span>
-            <div class="menu-dropdown">
+              <div class="dropdown-item" data-action="setup">Settings</div>
+              <div class="dropdown-separator"></div>
               <div class="dropdown-item" data-action="help">Help</div>
-              <div class="dropdown-item" data-action="auto_update" data-keep-open>Auto Update</div>
               <div class="dropdown-item" data-action="about">About</div>
             </div>
           </div>
@@ -2191,69 +2186,229 @@ a*x*exp(b*x)</textarea>
       </div>
     </div>
 
-    <!-- Setup Modal Overlay -->
+    <!-- Settings Modal Overlay -->
     <div class="modal-overlay" id="setupOverlay" style="display: none;">
       <div class="dialog-window setup-dialog" id="setupDialog" role="dialog" aria-labelledby="setupDialogTitle">
         <div class="dialog-header">
-          <span class="dialog-title" id="setupDialogTitle">Setup</span>
+          <span class="dialog-title" id="setupDialogTitle">Settings</span>
           <button type="button" class="dialog-close-btn" id="closeSetupDialogBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-body">
-          <label class="checkbox-label"><input type="checkbox" id="setupShowToolbar" checked /> Show Toolbar</label>
-          <label class="checkbox-label"><input type="checkbox" id="setupShowStatusbar" checked /> Show Status Bar</label>
-          <label class="checkbox-label"><input type="checkbox" id="setupShowGrid" checked /> Show Canvas Grid</label>
-          <label class="checkbox-label"><input type="checkbox" id="setupAutoRenewColors" /> Auto-renew series color on new data</label>
-          <div class="prop-grid-2col">
-            <div class="form-field-stacked">
-              <label class="title-field-label" for="setupBgColor">Canvas Background</label>
-              <input type="color" id="setupBgColor" value="#ffffff" class="color-picker-box full-width" />
+          <fieldset class="setup-fieldset">
+            <legend>Interface</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupShowToolbar" checked /> Show Toolbar</label>
+              <label class="checkbox-label"><input type="checkbox" id="setupShowStatusbar" checked /> Show Status Bar</label>
+            </div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Updates</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupAutoUpdate" checked /> Auto Update</label>
+            </div>
+            <div class="setup-hint">Shows a prompt to reload when a new version of SmaPlot is available.</div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Canvas</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupShowGrid" checked /> Show Canvas Grid</label>
+            </div>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupBgColor">Background</label>
+                <input type="color" id="setupBgColor" value="#ffffff" class="color-picker-box full-width" />
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridStyle">Grid Line Style</label>
+                <select id="setupGridStyle" class="form-select full-width setup-grid-ctrl">
+                  <option value="dashed" selected>Dashed</option>
+                  <option value="dotted">Dotted</option>
+                  <option value="solid">Solid</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMajor">Grid Density</label>
+                <select id="setupGridMajor" class="form-select full-width setup-grid-ctrl">
+                  <option value="3">3 × 3 (coarse)</option>
+                  <option value="4">4 × 4</option>
+                  <option value="5">5 × 5</option>
+                  <option value="6" selected>6 × 6 (default)</option>
+                  <option value="8">8 × 8</option>
+                  <option value="10">10 × 10</option>
+                  <option value="12">12 × 12 (fine)</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMinor">Minor Divisions</label>
+                <select id="setupGridMinor" class="form-select full-width setup-grid-ctrl">
+                  <option value="0">Off</option>
+                  <option value="2">2 per cell</option>
+                  <option value="4">4 per cell</option>
+                  <option value="5">5 per cell</option>
+                  <option value="10" selected>10 per cell</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMajorColor">Major Line Color</label>
+                <input type="color" id="setupGridMajorColor" value="#afbccb" class="color-picker-box full-width setup-grid-ctrl" />
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupGridMinorColor">Minor Line Color</label>
+                <input type="color" id="setupGridMinorColor" value="#e2e8f0" class="color-picker-box full-width setup-grid-ctrl" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Editing</legend>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupAutoRenewColors" /> Auto-renew series color on new data</label>
+            </div>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupNudgePx" title="Arrow keys move selected objects by this step; Shift moves 10×">Arrow-key Step</label>
+                <select id="setupNudgePx" class="form-select full-width">
+                  <option value="1" selected>1 px (Shift 10 px)</option>
+                  <option value="2">2 px (Shift 20 px)</option>
+                  <option value="5">5 px (Shift 50 px)</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Snapping</legend>
+            <div class="setup-check-grid">
+              <label class="checkbox-label" title="Plot frame edges snap to the canvas major grid lines"><input type="checkbox" id="setupSnapGrid" checked /> Canvas grid</label>
+              <label class="checkbox-label" title="Texts and objects snap to the center of their plot frame"><input type="checkbox" id="setupSnapFrameCenter" checked /> Frame center</label>
+              <label class="checkbox-label" title="Plots snap to other plots; texts, figures, dots and shapes snap to each other and to their frame"><input type="checkbox" id="setupSnapObjects" /> Other objects</label>
+              <label class="checkbox-label" title="Plots snap to the edges and center of the canvas page"><input type="checkbox" id="setupSnapPage" /> Canvas page</label>
+            </div>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupSnapPoints">Snap Points</label>
+                <select id="setupSnapPoints" class="form-select full-width setup-snap-obj-ctrl">
+                  <option value="both" selected>Edges &amp; centers</option>
+                  <option value="edges">Edges only</option>
+                  <option value="centers">Centers only</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupSnapDistance">Snap Distance</label>
+                <select id="setupSnapDistance" class="form-select full-width setup-snap-obj-ctrl">
+                  <option value="4">4 px</option>
+                  <option value="6" selected>6 px</option>
+                  <option value="8">8 px</option>
+                  <option value="12">12 px</option>
+                </select>
+              </div>
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupSnapMm" title="Moves objects in fixed millimetre steps when no other snap applies">Snap Step</label>
+                <select id="setupSnapMm" class="form-select full-width">
+                  <option value="0" selected>Off</option>
+                  <option value="0.5">0.5 mm</option>
+                  <option value="1">1 mm</option>
+                  <option value="2">2 mm</option>
+                  <option value="5">5 mm</option>
+                </select>
+              </div>
+            </div>
+            <div class="setup-check-row">
+              <label class="checkbox-label"><input type="checkbox" id="setupShowSnapGuides" checked /> Show smart guides</label>
+            </div>
+            <div class="setup-hint">Hold Alt while dragging to move freely without snapping.</div>
+          </fieldset>
+          <fieldset class="setup-fieldset">
+            <legend>Files</legend>
+            <div class="prop-grid-2col">
+              <div class="form-field-stacked">
+                <label class="title-field-label" for="setupRecentLimit">Recent Files</label>
+                <select id="setupRecentLimit" class="form-select full-width">
+                  <option value="5" selected>5 files</option>
+                  <option value="10">10 files</option>
+                  <option value="15">15 files</option>
+                </select>
+              </div>
             </div>
             <div class="form-field-stacked">
-              <label class="title-field-label" for="setupSnapMm">Snap Grid</label>
-              <select id="setupSnapMm" class="form-select full-width">
-                <option value="0" selected>Off</option>
-                <option value="0.5">0.5 mm</option>
-                <option value="1">1 mm</option>
-                <option value="2">2 mm</option>
-                <option value="5">5 mm</option>
+              <label class="title-field-label" for="setupFigureFormat">Inserted figures in .SMP / .SMA</label>
+              <select id="setupFigureFormat" class="form-select full-width">
+                <option value="bmp" selected>Convert to BMP (opens in Sma4Win)</option>
+                <option value="original">Keep original format (SmaPlot only)</option>
               </select>
             </div>
-          </div>
-          <div class="form-field-stacked">
-            <label class="title-field-label" for="setupFigureFormat">Inserted figures in .SMP / .SMA</label>
-            <select id="setupFigureFormat" class="form-select full-width">
-              <option value="bmp" selected>Convert to BMP (opens in Sma4Win)</option>
-              <option value="original">Keep original format (SmaPlot only)</option>
-            </select>
-          </div>
+          </fieldset>
         </div>
         <div class="dialog-footer">
+          <div class="dialog-footer-left">
+            <button class="btn btn-secondary btn-sm" id="setupResetBtn">Reset Defaults</button>
+          </div>
           <button class="btn btn-primary btn-sm" id="setupOkBtn">OK</button>
           <button class="btn btn-secondary btn-sm" id="setupCancelBtn">Cancel</button>
         </div>
       </div>
     </div>
 
-    <!-- Arithmetic Operation Modal Overlay -->
-    <div class="modal-overlay" id="arithmeticOverlay" style="display: none;">
-      <div class="dialog-window arithmetic-dialog" id="arithmeticDialog" role="dialog" aria-labelledby="arithmeticDialogTitle">
+    <!-- Scientific Calculator Modal Overlay -->
+    <div class="modal-overlay" id="calculatorOverlay" style="display: none;">
+      <div class="dialog-window calculator-dialog" id="calculatorDialog" role="dialog" aria-labelledby="calculatorDialogTitle">
         <div class="dialog-header">
-          <span class="dialog-title" id="arithmeticDialogTitle">Arithmetic Operation</span>
-          <button type="button" class="dialog-close-btn" id="closeArithmeticBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
+          <span class="dialog-title" id="calculatorDialogTitle">Scientific Calculator</span>
+          <button type="button" class="dialog-close-btn" id="closeCalculatorBtn" title="Close" aria-label="Close"><span class="icon icon-x"></span></button>
         </div>
         <div class="dialog-body">
-          <div class="form-field-stacked">
-            <label class="title-field-label" for="arithExprInput">Expression (supports a..i, pi, sin, cos, ln, log, sqrt, ^)</label>
-            <input type="text" id="arithExprInput" class="form-input-text full-width" placeholder="e.g. 2*pi*10 + sin(pi/6)" />
+          <div class="calc-display">
+            <div class="calc-history" id="calcHistory" aria-live="polite"></div>
+            <input type="text" id="calcExprInput" class="calc-expr" spellcheck="false" autocomplete="off" aria-label="Expression" placeholder="0" />
+            <div class="calc-result" id="calcResult" aria-live="polite">0</div>
           </div>
-          <div class="arith-result" id="arithResultText">—</div>
+          <div class="calc-keys">
+            <button type="button" class="calc-key calc-key-mode" data-calc-action="angle" id="calcAngleBtn" title="Toggle degrees / radians">RAD</button>
+            <button type="button" class="calc-key" data-calc-insert="(">(</button>
+            <button type="button" class="calc-key" data-calc-insert=")">)</button>
+            <button type="button" class="calc-key calc-key-ctl" data-calc-action="back" title="Backspace" aria-label="Backspace">⌫</button>
+            <button type="button" class="calc-key calc-key-ctl" data-calc-action="clear" title="Clear">AC</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="sin(">sin</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="cos(">cos</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="tan(">tan</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="π">π</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-action="ans" title="Last result">Ans</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="asin(">sin⁻¹</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="acos(">cos⁻¹</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="atan(">tan⁻¹</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="ln(">ln</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="log(" title="Base-10 logarithm">log</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="^2">x²</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="^">xʸ</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="√(">√x</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-action="recip">1/x</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="exp(">eˣ</button>
+            <button type="button" class="calc-key" data-calc-insert="7">7</button>
+            <button type="button" class="calc-key" data-calc-insert="8">8</button>
+            <button type="button" class="calc-key" data-calc-insert="9">9</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="÷">÷</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="abs(">|x|</button>
+            <button type="button" class="calc-key" data-calc-insert="4">4</button>
+            <button type="button" class="calc-key" data-calc-insert="5">5</button>
+            <button type="button" class="calc-key" data-calc-insert="6">6</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="×">×</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-insert="×10^">×10ˣ</button>
+            <button type="button" class="calc-key" data-calc-insert="1">1</button>
+            <button type="button" class="calc-key" data-calc-insert="2">2</button>
+            <button type="button" class="calc-key" data-calc-insert="3">3</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="−">−</button>
+            <button type="button" class="calc-key calc-key-fn" data-calc-action="fact" title="Factorial (Γ(x+1))">x!</button>
+            <button type="button" class="calc-key" data-calc-insert="0">0</button>
+            <button type="button" class="calc-key" data-calc-insert=".">.</button>
+            <button type="button" class="calc-key" data-calc-action="neg" title="Change sign">±</button>
+            <button type="button" class="calc-key calc-key-op" data-calc-insert="+">+</button>
+            <button type="button" class="calc-key calc-key-eq" data-calc-action="eval" title="Calculate (Enter)">=</button>
+          </div>
+          <div class="setup-hint">Plot constants a–i can be typed directly. Enter calculates.</div>
         </div>
         <div class="dialog-footer">
           <div class="dialog-footer-left">
-            <button class="btn btn-secondary btn-sm" id="arithCopyBtn">Copy Result</button>
+            <button class="btn btn-secondary btn-sm" id="calcCopyBtn">Copy Result</button>
           </div>
-          <button class="btn btn-primary btn-sm" id="arithCalcBtn">Calculate</button>
-          <button class="btn btn-secondary btn-sm" id="arithCloseBtn">Close</button>
+          <button class="btn btn-secondary btn-sm" id="calcCloseBtn">Close</button>
         </div>
       </div>
     </div>
@@ -2277,7 +2432,7 @@ a*x*exp(b*x)</textarea>
               <span class="help-key">Del</span><span>Delete selected plot or object</span>
               <span class="help-key">Ctrl+Wheel / +/-/0</span><span>Zoom canvas in, out, or reset 100%</span>
               <span class="help-key">Right-Drag</span><span>Marquee export area (SVG, PNG, JPG, Clipboard)</span>
-              <span class="help-key">F3 / F1</span><span>Arithmetic operation / Open this Help</span>
+              <span class="help-key">F3 / F1</span><span>Scientific calculator / Open this Help</span>
             </div>
           </div>
           <div class="help-section">

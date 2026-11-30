@@ -122,7 +122,6 @@ export {
   createSVGElement,
   distToSeg,
   hitsRectBorder,
-  snapToGridThreshold,
   starPoints,
 } from './svg.ts'
 export { initSelectionLayer, requestSelectionLayerRender } from './selectionLayer.ts'

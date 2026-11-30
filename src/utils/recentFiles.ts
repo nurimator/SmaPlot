@@ -1,3 +1,5 @@
+import { getAppSettings } from './appSettings.ts'
+
 export interface RecentFile {
   name: string
   content: string
@@ -5,9 +7,9 @@ export interface RecentFile {
 }
 
 const STORAGE_KEY = 'smaplot:recent-files'
-const MAX_RECENT = 5
 
 export function getRecentFiles(): RecentFile[] {
+  const maxRecent = getAppSettings().recentFilesLimit
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
@@ -20,23 +22,24 @@ export function getRecentFiles(): RecentFile[] {
           typeof (r as RecentFile).name === 'string' &&
           typeof (r as RecentFile).content === 'string'
       )
-      .slice(0, MAX_RECENT)
+      .slice(0, maxRecent)
   } catch {
     return []
   }
 }
 
 export function addRecentFile(name: string, content: string): void {
+  const maxRecent = getAppSettings().recentFilesLimit
   const existing = getRecentFiles().filter((r) => r.name !== name)
   const entry: RecentFile = { name, content, openedAt: Date.now() }
-  const trimmed = [entry, ...existing].slice(0, MAX_RECENT)
+  const trimmed = [entry, ...existing].slice(0, maxRecent)
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
   } catch {
     try {
       const nameOnly = [
         entry,
-        ...existing.slice(0, MAX_RECENT - 1).map((r) => ({ ...r, content: '' })),
+        ...existing.slice(0, maxRecent - 1).map((r) => ({ ...r, content: '' })),
       ]
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nameOnly))
     } catch {

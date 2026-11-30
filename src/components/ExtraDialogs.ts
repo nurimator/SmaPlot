@@ -1,9 +1,15 @@
-import { bindDialogEnterSubmit, bringDialogToFront, flashButtonFeedback, makeDraggable } from '../utils/draggable.ts'
-import { compileMathExpr } from '../utils/mathExpr.ts'
-import { getAppSettings, saveAppSettings } from '../utils/appSettings.ts'
+import { bindDialogEnterSubmit, bringDialogToFront, makeDraggable } from '../utils/draggable.ts'
+import {
+  applyAppSettings,
+  DEFAULT_APP_SETTINGS,
+  getAppSettings,
+  normalizeAppSettings,
+  saveAppSettings,
+} from '../utils/appSettings.ts'
+import type { AppSettings, ExportFormat } from '../utils/appSettings.ts'
 import { getCurrentProjectFileName } from '../utils/projectState.ts'
 import { exportPlotRegion, getPlotExportBounds } from './MarqueeExport.ts'
-import { getPlotSmpDoc, getSelectedPlotSvg } from './plot/index.ts'
+import { getSelectedPlotSvg } from './plot/index.ts'
 import { showNotice } from './Notice.ts'
 
 // export dialog
@@ -21,7 +27,7 @@ export function initExportDialog(overlayEl: HTMLElement, graphAreaEl: HTMLElemen
 
   overlayEl.querySelector('#exportConfirmBtn')?.addEventListener('click', async () => {
     const scope = overlayEl.querySelector<HTMLSelectElement>('#exportScope')?.value || 'selected'
-    const format = (overlayEl.querySelector<HTMLSelectElement>('#exportFormat')?.value || 'svg') as 'svg' | 'png' | 'jpg' | 'clipboard'
+    const format = (overlayEl.querySelector<HTMLSelectElement>('#exportFormat')?.value || 'svg') as ExportFormat
     const rawMargin = parseFloat(overlayEl.querySelector<HTMLInputElement>('#exportMargin')?.value ?? '')
     const marginPx = Number.isFinite(rawMargin) ? Math.max(0, rawMargin) : 12
     const rawScale = parseFloat(overlayEl.querySelector<HTMLInputElement>('#exportScale')?.value ?? '')
@@ -39,11 +45,26 @@ export function initExportDialog(overlayEl: HTMLElement, graphAreaEl: HTMLElemen
       showNotice('Export failed', 'Could not export the selected plot region.')
       return
     }
+    saveAppSettings({
+      exportFormat: format,
+      exportScope: scope === 'all' ? 'all' : 'selected',
+      exportMargin: marginPx,
+      exportScale: scale,
+    })
     hide()
   })
 }
 
 export function showExportDialog(overlayEl: HTMLElement): void {
+  const s = getAppSettings()
+  const formatEl = overlayEl.querySelector<HTMLSelectElement>('#exportFormat')
+  const scopeEl = overlayEl.querySelector<HTMLSelectElement>('#exportScope')
+  const marginEl = overlayEl.querySelector<HTMLInputElement>('#exportMargin')
+  const scaleEl = overlayEl.querySelector<HTMLInputElement>('#exportScale')
+  if (formatEl) formatEl.value = s.exportFormat
+  if (scopeEl) scopeEl.value = s.exportScope
+  if (marginEl) marginEl.value = String(s.exportMargin)
+  if (scaleEl) scaleEl.value = String(s.exportScale)
   const nameEl = overlayEl.querySelector<HTMLInputElement>('#exportFileName')
   if (nameEl) {
     nameEl.value = getCurrentProjectFileName().replace(/\.smp$/i, '') || 'plot'
@@ -58,113 +79,120 @@ export function showExportDialog(overlayEl: HTMLElement): void {
 }
 
 // setup dialog
+const SETUP_CHECKS = {
+  showToolbar: '#setupShowToolbar',
+  showStatusbar: '#setupShowStatusbar',
+  autoUpdate: '#setupAutoUpdate',
+  showGrid: '#setupShowGrid',
+  autoRenewColors: '#setupAutoRenewColors',
+  snapGrid: '#setupSnapGrid',
+  snapFrameCenter: '#setupSnapFrameCenter',
+  snapObjects: '#setupSnapObjects',
+  snapPage: '#setupSnapPage',
+  showSnapGuides: '#setupShowSnapGuides',
+} as const
+
+const SETUP_VALUES = {
+  canvasBgColor: '#setupBgColor',
+  gridMajorColor: '#setupGridMajorColor',
+  gridMinorColor: '#setupGridMinorColor',
+  gridStyle: '#setupGridStyle',
+  figureSaveFormat: '#setupFigureFormat',
+  snapPoints: '#setupSnapPoints',
+} as const
+
+const SETUP_NUMBERS = {
+  gridMajorCells: '#setupGridMajor',
+  gridMinorDivs: '#setupGridMinor',
+  snapMm: '#setupSnapMm',
+  snapDistance: '#setupSnapDistance',
+  nudgePx: '#setupNudgePx',
+  recentFilesLimit: '#setupRecentLimit',
+} as const
+
+type SetupField = HTMLInputElement | HTMLSelectElement
+
+function readSetupForm(overlayEl: HTMLElement): AppSettings {
+  const next: Partial<Record<keyof AppSettings, unknown>> = {}
+  for (const [key, sel] of Object.entries(SETUP_CHECKS)) {
+    const el = overlayEl.querySelector<HTMLInputElement>(sel)
+    if (el) next[key as keyof AppSettings] = el.checked
+  }
+  for (const [key, sel] of Object.entries(SETUP_VALUES)) {
+    const el = overlayEl.querySelector<SetupField>(sel)
+    if (el) next[key as keyof AppSettings] = el.value
+  }
+  for (const [key, sel] of Object.entries(SETUP_NUMBERS)) {
+    const el = overlayEl.querySelector<SetupField>(sel)
+    const v = el ? parseFloat(el.value) : NaN
+    if (Number.isFinite(v)) next[key as keyof AppSettings] = v
+  }
+  return normalizeAppSettings({ ...getAppSettings(), ...(next as Partial<AppSettings>) })
+}
+
+function syncSetupDerived(overlayEl: HTMLElement): void {
+  const gridOn = overlayEl.querySelector<HTMLInputElement>('#setupShowGrid')?.checked ?? true
+  overlayEl.querySelectorAll<SetupField>('.setup-grid-ctrl').forEach((el) => {
+    el.disabled = !gridOn
+  })
+  const minorOn = overlayEl.querySelector<HTMLSelectElement>('#setupGridMinor')?.value !== '0'
+  const minorColor = overlayEl.querySelector<HTMLInputElement>('#setupGridMinorColor')
+  if (minorColor) minorColor.disabled = !gridOn || !minorOn
+  const objSnapOn = ['#setupSnapObjects', '#setupSnapPage'].some((sel) => overlayEl.querySelector<HTMLInputElement>(sel)?.checked)
+  overlayEl.querySelectorAll<SetupField>('.setup-snap-obj-ctrl').forEach((el) => {
+    el.disabled = !objSnapOn
+  })
+}
+
+function fillSetupForm(overlayEl: HTMLElement, s: AppSettings): void {
+  for (const [key, sel] of Object.entries(SETUP_CHECKS)) {
+    const el = overlayEl.querySelector<HTMLInputElement>(sel)
+    if (el) el.checked = !!s[key as keyof AppSettings]
+  }
+  for (const [key, sel] of [...Object.entries(SETUP_VALUES), ...Object.entries(SETUP_NUMBERS)]) {
+    const el = overlayEl.querySelector<SetupField>(sel)
+    if (el) el.value = String(s[key as keyof AppSettings])
+  }
+  syncSetupDerived(overlayEl)
+}
+
 export function initSetupDialog(overlayEl: HTMLElement): void {
   const dialogEl = overlayEl.querySelector<HTMLElement>('#setupDialog')
   const headerEl = overlayEl.querySelector<HTMLElement>('.dialog-header')
   if (dialogEl && headerEl) makeDraggable(dialogEl, headerEl)
 
-  const hide = () => {
+  const preview = () => {
+    if (overlayEl.style.display === 'none') return
+    syncSetupDerived(overlayEl)
+    applyAppSettings(readSetupForm(overlayEl))
+  }
+  const close = () => {
     overlayEl.style.display = 'none'
   }
-  overlayEl.querySelector('#closeSetupDialogBtn')?.addEventListener('click', hide)
-  overlayEl.querySelector('#setupCancelBtn')?.addEventListener('click', hide)
+  const cancel = () => {
+    close()
+    applyAppSettings()
+  }
+  overlayEl.querySelector('#closeSetupDialogBtn')?.addEventListener('click', cancel)
+  overlayEl.querySelector('#setupCancelBtn')?.addEventListener('click', cancel)
+  overlayEl.querySelector('.dialog-body')?.addEventListener('input', preview)
+
+  overlayEl.querySelector('#setupResetBtn')?.addEventListener('click', () => {
+    fillSetupForm(overlayEl, { ...DEFAULT_APP_SETTINGS })
+    preview()
+  })
 
   overlayEl.querySelector('#setupOkBtn')?.addEventListener('click', () => {
-    saveAppSettings({
-      showToolbar: overlayEl.querySelector<HTMLInputElement>('#setupShowToolbar')?.checked ?? true,
-      showStatusbar: overlayEl.querySelector<HTMLInputElement>('#setupShowStatusbar')?.checked ?? true,
-      showGrid: overlayEl.querySelector<HTMLInputElement>('#setupShowGrid')?.checked ?? true,
-      canvasBgColor: overlayEl.querySelector<HTMLInputElement>('#setupBgColor')?.value || '#ffffff',
-      autoRenewColors: overlayEl.querySelector<HTMLInputElement>('#setupAutoRenewColors')?.checked ?? false,
-      snapMm: parseFloat(overlayEl.querySelector<HTMLSelectElement>('#setupSnapMm')?.value || '0') || 0,
-      figureSaveFormat: overlayEl.querySelector<HTMLSelectElement>('#setupFigureFormat')?.value === 'original' ? 'original' : 'bmp',
-    })
-    hide()
+    saveAppSettings(readSetupForm(overlayEl))
+    close()
   })
 }
 
 export function showSetupDialog(overlayEl: HTMLElement): void {
-  const s = getAppSettings()
-  const tb = overlayEl.querySelector<HTMLInputElement>('#setupShowToolbar')
-  const sb = overlayEl.querySelector<HTMLInputElement>('#setupShowStatusbar')
-  const gr = overlayEl.querySelector<HTMLInputElement>('#setupShowGrid')
-  const bg = overlayEl.querySelector<HTMLInputElement>('#setupBgColor')
-  const ar = overlayEl.querySelector<HTMLInputElement>('#setupAutoRenewColors')
-  const sn = overlayEl.querySelector<HTMLSelectElement>('#setupSnapMm')
-  if (tb) tb.checked = s.showToolbar
-  if (sb) sb.checked = s.showStatusbar
-  if (gr) gr.checked = s.showGrid
-  if (bg) bg.value = s.canvasBgColor
-  if (ar) ar.checked = s.autoRenewColors
-  if (sn) sn.value = String(s.snapMm)
-  const ff = overlayEl.querySelector<HTMLSelectElement>('#setupFigureFormat')
-  if (ff) ff.value = s.figureSaveFormat
+  fillSetupForm(overlayEl, getAppSettings())
   overlayEl.style.display = 'flex'
   const dialogEl = overlayEl.querySelector<HTMLElement>('#setupDialog')
   if (dialogEl) bringDialogToFront(dialogEl)
-}
-
-// arithmetic dialog
-export function initArithmeticDialog(overlayEl: HTMLElement): void {
-  const dialogEl = overlayEl.querySelector<HTMLElement>('#arithmeticDialog')
-  const headerEl = overlayEl.querySelector<HTMLElement>('.dialog-header')
-  if (dialogEl && headerEl) makeDraggable(dialogEl, headerEl)
-
-  const exprInput = overlayEl.querySelector<HTMLInputElement>('#arithExprInput')
-  const resultEl = overlayEl.querySelector<HTMLElement>('#arithResultText')
-
-  const hide = () => {
-    overlayEl.style.display = 'none'
-  }
-
-  const evaluate = () => {
-    const expr = exprInput?.value.trim() || ''
-    if (!expr || !resultEl) return
-    const compiled = compileMathExpr(expr, 'x')
-    if (!compiled) {
-      resultEl.textContent = 'Error / Overflow'
-      return
-    }
-    const svg = getSelectedPlotSvg()
-    const constants = svg ? getPlotSmpDoc(svg)?.analyzeConstants : undefined
-    const val = compiled(0, constants)
-    if (!Number.isFinite(val)) {
-      resultEl.textContent = 'Error / Overflow'
-    } else {
-      resultEl.textContent = String(val)
-    }
-  }
-
-  overlayEl.querySelector('#closeArithmeticBtn')?.addEventListener('click', hide)
-  overlayEl.querySelector('#arithCloseBtn')?.addEventListener('click', hide)
-  overlayEl.querySelector('#arithCalcBtn')?.addEventListener('click', evaluate)
-  const arithCopyBtn = overlayEl.querySelector<HTMLButtonElement>('#arithCopyBtn')
-  arithCopyBtn?.addEventListener('click', () => {
-    const txt = resultEl?.textContent?.trim() || ''
-    if (txt && txt !== '—' && txt !== 'Error / Overflow' && navigator.clipboard) {
-      void navigator.clipboard.writeText(txt).then(() => flashButtonFeedback(arithCopyBtn)).catch(() => {})
-    }
-  })
-  exprInput?.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      evaluate()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      hide()
-    }
-  })
-}
-
-export function showArithmeticDialog(overlayEl: HTMLElement): void {
-  overlayEl.style.display = 'flex'
-  const dialogEl = overlayEl.querySelector<HTMLElement>('#arithmeticDialog')
-  if (dialogEl) bringDialogToFront(dialogEl)
-  const exprInput = overlayEl.querySelector<HTMLInputElement>('#arithExprInput')
-  if (exprInput) {
-    exprInput.focus()
-    exprInput.select()
-  }
 }
 
 // help dialog

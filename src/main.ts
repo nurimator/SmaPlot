@@ -90,16 +90,15 @@ import { initRectangleDialog, hideRectangleDialog, showRectangleDialog } from '.
 import { initDotDialog, showDotDialog } from './components/DotDialog.ts'
 import { initFigureDialog, showFigureDialog } from './components/FigureDialog.ts'
 import {
-  initArithmeticDialog,
   initExportDialog,
   initHelpDialog,
   initSetupDialog,
-  showArithmeticDialog,
   showExportDialog,
   showHelpDialog,
   showSetupDialog,
 } from './components/ExtraDialogs.ts'
-import { applyAppSettings, getAppSettings } from './utils/appSettings.ts'
+import { applyAppSettings, getAppSettings, subscribeAppSettings } from './utils/appSettings.ts'
+import { initCalculatorDialog, showCalculatorDialog } from './components/ScientificCalculator.ts'
 import { initCustomSelects } from './components/CustomSelect.ts'
 import { initFrameDialog, showFrameDialog } from './components/FrameDialog.ts'
 import { hideAboutDialog, initAboutDialog, showAboutDialog } from './components/AboutDialog.ts'
@@ -166,7 +165,7 @@ const saveDataOverlayEl = document.querySelector<HTMLElement>('#saveDataOverlay'
 const maskOverlayEl = document.querySelector<HTMLElement>('#maskOverlay')
 const exportOverlayEl = document.querySelector<HTMLElement>('#exportOverlay')
 const setupOverlayEl = document.querySelector<HTMLElement>('#setupOverlay')
-const arithmeticOverlayEl = document.querySelector<HTMLElement>('#arithmeticOverlay')
+const calculatorOverlayEl = document.querySelector<HTMLElement>('#calculatorOverlay')
 const helpOverlayEl = document.querySelector<HTMLElement>('#helpOverlay')
 const aboutOverlayEl = document.querySelector<HTMLElement>('#aboutOverlay')
 
@@ -224,7 +223,7 @@ if (saveDataOverlayEl) initSaveDataDialog(saveDataOverlayEl)
 if (maskOverlayEl) initMaskDialog(maskOverlayEl, graphAreaEl, dmOverlayEl, () => pushUndoState())
 if (exportOverlayEl) initExportDialog(exportOverlayEl, graphAreaEl)
 if (setupOverlayEl) initSetupDialog(setupOverlayEl)
-if (arithmeticOverlayEl) initArithmeticDialog(arithmeticOverlayEl)
+if (calculatorOverlayEl) initCalculatorDialog(calculatorOverlayEl)
 if (helpOverlayEl) initHelpDialog(helpOverlayEl)
 if (aboutOverlayEl) initAboutDialog(aboutOverlayEl)
 applyAppSettings()
@@ -449,32 +448,6 @@ function openAxisTitleDialog(axis: 'x' | 'y' | 'u' | 'r'): void {
 
 let trimmingActive = false
 
-const AUTO_UPDATE_KEY = 'smaplot:auto-update'
-
-const loadAutoUpdatePref = (): boolean => {
-  try {
-    return localStorage.getItem(AUTO_UPDATE_KEY) !== 'false'
-  } catch {
-    return true
-  }
-}
-
-let autoUpdateEnabled = loadAutoUpdatePref()
-
-const saveAutoUpdatePref = (on: boolean): void => {
-  try {
-    localStorage.setItem(AUTO_UPDATE_KEY, on ? 'true' : 'false')
-  } catch {}
-}
-
-const updateAutoUpdateUI = (): void => {
-  document.querySelectorAll<HTMLElement>('[data-action="auto_update"]').forEach((el) => {
-    el.textContent = `Auto Update: ${autoUpdateEnabled ? 'ON' : 'OFF'}`
-  })
-}
-
-updateAutoUpdateUI()
-
 const updateTrimUI = (active: boolean) => {
   document.querySelectorAll<HTMLElement>('[data-action="trimming"]').forEach((el) => {
     el.classList.toggle('active', active)
@@ -506,7 +479,7 @@ function updateRecentFilesMenu(): void {
     return
   }
   section.style.display = ''
-  recents.slice(0, 5).forEach((recent, i) => {
+  recents.forEach((recent, i) => {
     const item = document.createElement('div')
     item.className = 'dropdown-item'
     item.dataset.action = `recent_${i}`
@@ -908,22 +881,12 @@ if (menubarEl) {
       showPropertyDialog(propOverlayEl)
     } else if (action === 'setup') {
       if (setupOverlayEl) showSetupDialog(setupOverlayEl)
-    } else if (action === 'arithmetic') {
-      if (arithmeticOverlayEl) showArithmeticDialog(arithmeticOverlayEl)
+    } else if (action === 'calculator') {
+      if (calculatorOverlayEl) showCalculatorDialog(calculatorOverlayEl)
     } else if (action === 'help') {
       if (helpOverlayEl) showHelpDialog(helpOverlayEl)
     } else if (action === 'about') {
       showAboutDialog()
-    } else if (action === 'auto_update') {
-      autoUpdateEnabled = !autoUpdateEnabled
-      updateAutoUpdateUI()
-      saveAutoUpdatePref(autoUpdateEnabled)
-      if (autoUpdateEnabled) {
-        if (refreshPending) showPwaToast()
-        if (swRegistration) void swRegistration.update().catch(() => {})
-      } else {
-        hidePwaToast()
-      }
     } else if (action === 'install') {
       void triggerInstall()
     }
@@ -1325,7 +1288,7 @@ const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
     refreshPending = true
-    if (autoUpdateEnabled) showPwaToast()
+    if (getAppSettings().autoUpdate) showPwaToast()
   },
   onOfflineReady() {
     const statusFileEl = document.querySelector<HTMLElement>('#statusFileText')
@@ -1346,6 +1309,17 @@ pwaUpdateBtn?.addEventListener('click', () => {
   updateSW()
 })
 pwaDismissBtn?.addEventListener('click', hidePwaToast)
+
+subscribeAppSettings((next, prev) => {
+  if (next.recentFilesLimit !== prev.recentFilesLimit) updateRecentFilesMenu()
+  if (next.autoUpdate === prev.autoUpdate) return
+  if (next.autoUpdate) {
+    if (refreshPending) showPwaToast()
+    if (swRegistration) void swRegistration.update().catch(() => {})
+  } else {
+    hidePwaToast()
+  }
+})
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -1519,7 +1493,7 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
     (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
   )
   if (hasOpenModal) return
-  const step = e.shiftKey ? 10 : 1
+  const step = (e.shiftKey ? 10 : 1) * getAppSettings().nudgePx
   const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
   const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
   if (nudgeSelectedObjects(dx, dy)) {
@@ -1537,7 +1511,7 @@ registerShortcut({ key: 'f1' }, (e) => {
 })
 registerShortcut({ key: 'f3' }, (e) => {
   e.preventDefault()
-  if (arithmeticOverlayEl) showArithmeticDialog(arithmeticOverlayEl)
+  if (calculatorOverlayEl) showCalculatorDialog(calculatorOverlayEl)
 })
 registerShortcut({ key: 'x', ctrlOrCmd: true }, (e) => {
   if (window.getSelection()?.toString()) return
@@ -1599,7 +1573,6 @@ if (mobileMenuBtn && menubarEl) {
     if (!item) return
     if (item.closest('.menu-submenu')) return
     if (item.classList.contains('has-submenu')) return
-    if (item.hasAttribute('data-keep-open')) return
     closeDrawer()
   })
 
